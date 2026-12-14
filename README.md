@@ -57,15 +57,20 @@ Optional environment variables: `PORT`, `YT_LOCATION` (region, default `US`) and
 
 ### Deploying
 
-Deploy it to any host that runs Node (Render, Railway, Fly.io, a VPS and so on): use `npm install && npm run build` to build and `npm start` to run.
+**Vercel:** import the repository at vercel.com/new and click Deploy. No settings or keys are needed; `vercel.json` already sets everything up (the UI is served as a static site and `/api/*` runs as a serverless function from `api/index.ts`).
+
+**Any Node host** (Render, Railway, Fly.io, a VPS and so on): use `npm install && npm run build` to build and `npm start` to run.
 
 > **Note on cloud hosting:** YouTube restricts traffic from many datacenter IP ranges. From those networks YouTube Music may return a reduced catalogue (for example, no "Songs" results), and the embedded player may show *"Video unavailable"*. On a normal home or mobile connection everything works. If your host is affected, run the server on a home machine or a residential network.
 
 ## Project structure
 
 ```
+api/
+  index.ts      Vercel serverless entry (wraps server/app.ts)
 server/
-  index.ts      Express routes (/api/*) + static hosting of dist/
+  app.ts        Express routes (/api/*)
+  index.ts      Standalone server: routes + static hosting of dist/
   yt.ts         InnerTube client, endpoints (home, search, album, artist, next, lyrics…) + caching
   parse.ts      Normalisers: raw YouTube Music JSON → Item / Section objects
 src/

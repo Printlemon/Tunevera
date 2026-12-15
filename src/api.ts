@@ -17,6 +17,7 @@ export const api = {
   homeMore: (continuation: string) => get<{ sections: Section[]; continuation?: string }>('/api/home', { continuation }),
   explore: () => get<{ sections: Section[] }>('/api/explore'),
   moods: () => get<{ groups: { title: string; items: Mood[] }[] }>('/api/moods'),
+  moodArt: () => get<Record<string, string>>('/api/mood-art'),
   mood: (browseId: string, params: string) => get<{ title: string; sections: Section[] }>('/api/mood', { browseId, params }),
   search: (q: string, filter?: string) =>
     get<{ top?: Item & { mixPlaylistId?: string }; items: Item[]; continuation?: string }>('/api/search', { q, filter }),

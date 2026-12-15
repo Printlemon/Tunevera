@@ -1,4 +1,5 @@
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { MoodGrid } from '../components/MoodGrid';
 import { api, useApi } from '../api';
 import { Card, ErrorBox, Shelf, Skeleton } from '../components/common';
 
@@ -15,18 +16,7 @@ export default function Explore() {
       {moods.data?.groups.map((g) => (
         <section className="shelf" key={g.title}>
           <h2>{g.title}</h2>
-          <div className="mood-grid">
-            {g.items.map((m) => (
-              <button
-                key={m.params}
-                className="mood"
-                style={{ ['--mood' as any]: m.color }}
-                onClick={() => nav(`/mood/${m.browseId}?params=${encodeURIComponent(m.params)}`)}
-              >
-                {m.title}
-              </button>
-            ))}
-          </div>
+          <MoodGrid items={g.items} />
         </section>
       ))}
     </div>

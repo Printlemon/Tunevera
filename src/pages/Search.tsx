@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { MoodGrid } from '../components/MoodGrid';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Clock, Play, Radio, Search as SearchIcon, X } from 'lucide-react';
 import { api, useApi } from '../api';
@@ -260,18 +261,7 @@ function SearchHome() {
       {first.map((g) => (
         <section className="shelf" key={g.title}>
           <h2>{g.title}</h2>
-          <div className="mood-grid">
-            {g.items.map((m) => (
-              <button
-                key={m.params}
-                className="mood"
-                style={{ ['--mood' as any]: m.color }}
-                onClick={() => nav(`/mood/${m.browseId}?params=${encodeURIComponent(m.params)}`)}
-              >
-                {m.title}
-              </button>
-            ))}
-          </div>
+          <MoodGrid items={g.items} />
         </section>
       ))}
     </>

@@ -179,6 +179,36 @@ export async function moodPage(browseId: string, params: string): Promise<{ titl
   });
 }
 
+/** A cover picture for every mood and genre: the artwork of the first playlist on its page.
+ *  Fetched a few at a time and kept for a day. Keyed by the mood's params. */
+let moodArtCache: { t: number; v: Promise<Record<string, string>> } | null = null;
+export function moodArt(): Promise<Record<string, string>> {
+  if (moodArtCache && Date.now() - moodArtCache.t < 24 * 60 * MIN) return moodArtCache.v;
+  const v = (async () => {
+    const { groups } = await moods();
+    const all = groups.flatMap((g) => g.items).filter((m) => m.browseId && m.params);
+    const out: Record<string, string> = {};
+    let i = 0;
+    const worker = async () => {
+      while (i < all.length) {
+        const m = all[i++];
+        try {
+          const page = await moodPage(m.browseId, m.params);
+          const pic = page.sections.flatMap((s) => s.items).find((it) => it.thumbnail)?.thumbnail;
+          if (pic) out[m.params] = upscale(pic, 400);
+        } catch {
+          /* leave this one with its colour only */
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, worker));
+    return out;
+  })();
+  moodArtCache = { t: Date.now(), v };
+  v.catch(() => (moodArtCache = null));
+  return v;
+}
+
 // ---------- Search ----------
 const FILTER_PARAMS: Record<string, string> = {
   songs: 'EgWKAQIIAWoMEA4QChADEAQQCRAF',

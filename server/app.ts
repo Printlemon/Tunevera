@@ -33,6 +33,16 @@ app.get('/api/home', route((r) => {
 }));
 app.get('/api/explore', route(() => yt.explore()));
 app.get('/api/moods', route(() => yt.moods()));
+app.get('/api/mood-art', async (_req, res) => {
+  try {
+    const art = await yt.moodArt();
+    // the same for everyone: let Vercel's CDN keep it for a day
+    res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
+    res.json(art);
+  } catch (e) {
+    res.status(502).json({ error: (e as Error).message });
+  }
+});
 app.get('/api/mood', route((r) => yt.moodPage(q(r, 'browseId')!, q(r, 'params')!)));
 app.get('/api/search', route((r) => {
   const c = q(r, 'continuation');

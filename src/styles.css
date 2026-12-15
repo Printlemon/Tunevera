@@ -1540,35 +1540,65 @@ kbd {
 
 .mood-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
 }
 
+/* a big tile: the mood's colour first, then a playlist cover fades in behind the name */
 .mood {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 48px;
-  padding: 0 14px;
-  border-radius: var(--r-ctl);
-  border: 1px solid var(--line);
-  background: var(--bg-2);
-  font-weight: 500;
+  align-items: flex-end;
+  height: 120px;
+  padding: 14px 16px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: var(--r-card);
+  border: 0;
+  background: color-mix(in srgb, var(--mood) 70%, #000);
+  color: #fff;
   text-align: left;
-  transition: background-color 0.15s var(--ease), transform 0.12s var(--ease);
+  transition: transform 0.16s var(--ease);
 }
 
-.mood::before {
+.mood-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transform: scale(1.06);
+  transition: opacity 0.5s var(--ease), transform 0.8s var(--ease);
+}
+
+.mood-art.on {
+  opacity: 1;
+  transform: scale(1);
+}
+
+/* keeps the white name readable on any cover, tinted with the mood's colour */
+.mood::after {
   content: '';
-  width: 8px;
-  height: 8px;
-  flex: none;
-  border-radius: 2px;
-  background: var(--mood);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, transparent 20%, rgba(0, 0, 0, 0.72) 100%),
+    linear-gradient(90deg, color-mix(in srgb, var(--mood) 55%, transparent) 0%, transparent 70%);
+}
+
+.mood-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
 }
 
 .mood:active {
-  transform: scale(0.98);
+  transform: scale(0.97);
 }
 
 .lib-tiles {
@@ -2910,8 +2940,11 @@ kbd {
     opacity: 1;
   }
 
+  .mood:hover .mood-art.on {
+    transform: scale(1.04);
+  }
+
   .top-card:hover,
-  .mood:hover,
   .lib-tile:hover {
     background: var(--bg-3);
   }
@@ -3067,6 +3100,16 @@ kbd {
 
   .mood-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+
+  .mood {
+    height: 104px;
+    padding: 12px;
+  }
+
+  .mood-title {
+    font-size: 16px;
   }
 
   .lib-tiles {
@@ -3420,11 +3463,9 @@ html.lg .lib-tile {
   box-shadow: var(--lg-rim), var(--lg-edge), var(--lg-lift-sm);
 }
 
-/* many on screen at once: tinted only, no blur of their own */
+/* many on screen at once: no blur of their own, just the glass rim */
 html.lg .mood {
-  border-color: transparent;
-  background: var(--lg-ctl);
-  box-shadow: var(--lg-rim), var(--lg-edge);
+  box-shadow: var(--lg-rim), var(--lg-lift-sm);
 }
 
 html.lg .group-card,
@@ -3438,7 +3479,7 @@ html.lg .lib-tile {
 }
 
 html.lg .mood {
-  border-radius: 14px;
+  border-radius: 18px;
 }
 
 /* top bar: no bar, just a soft blurred edge once the page scrolls */
@@ -3704,7 +3745,7 @@ html.lg .switch input:checked:active + i::after {
     background: var(--lg-ctl);
   }
 
-  html.lg :is(.top-card, .lib-tile, .mood):hover {
+  html.lg :is(.top-card, .lib-tile):hover {
     background: var(--lg-sheet);
   }
 }

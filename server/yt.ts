@@ -12,42 +12,7 @@ import {
   type Section,
 } from './parse.js';
 
-import { AsyncLocalStorage } from 'node:async_hooks';
-import crypto from 'node:crypto';
-
 type Any = any;
-
-// ---------- signed-in requests (the user's own YouTube Music cookie) ----------
-export interface YtAuth {
-  cookie: string;
-  /** short, non-secret id used to keep this user's cached responses apart */
-  key: string;
-  authUser: string;
-}
-/** Set per request by server/ytauth.ts when the browser holds a YouTube Music sign-in */
-export const ytAuth = new AsyncLocalStorage<YtAuth | null>();
-
-export function cookieValue(cookie: string, name: string): string | undefined {
-  for (const part of cookie.split(';')) {
-    const i = part.indexOf('=');
-    if (i > 0 && part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
-  }
-  return undefined;
-}
-
-/** The Authorization header music.youtube.com expects for cookie sign-ins */
-function sapisidHash(cookie: string): string | undefined {
-  const ts = Math.floor(Date.now() / 1000);
-  const h = (v: string) => `${ts}_${crypto.createHash('sha1').update(`${ts} ${v} ${ORIGIN}`).digest('hex')}`;
-  const main = cookieValue(cookie, 'SAPISID') || cookieValue(cookie, '__Secure-3PAPISID');
-  if (!main) return undefined;
-  const parts = [`SAPISIDHASH ${h(main)}`];
-  const p1 = cookieValue(cookie, '__Secure-1PAPISID');
-  const p3 = cookieValue(cookie, '__Secure-3PAPISID');
-  if (p1) parts.push(`SAPISID1PHASH ${h(p1)}`);
-  if (p3) parts.push(`SAPISID3PHASH ${h(p3)}`);
-  return parts.join(' ');
-}
 
 // ---------- minimal InnerTube client for music.youtube.com (no API key needed) ----------
 const ORIGIN = 'https://music.youtube.com';
@@ -88,7 +53,6 @@ async function getSession(): Promise<Session> {
 
 export async function call(endpoint: string, args: Record<string, unknown>): Promise<Any> {
   const s = await getSession();
-  const auth = ytAuth.getStore();
   const { continuation, ...body } = args as Any;
   const url = new URL(`${ORIGIN}/youtubei/v1${endpoint}`);
   url.searchParams.set('prettyPrint', 'false');
@@ -106,43 +70,24 @@ export async function call(endpoint: string, args: Record<string, unknown>): Pro
       Referer: ORIGIN + '/',
       'X-Youtube-Client-Name': '67',
       'X-Youtube-Client-Version': s.clientVersion,
-      ...(auth
-        ? {
-            Cookie: auth.cookie,
-            Authorization: sapisidHash(auth.cookie) || '',
-            'X-Goog-AuthUser': auth.authUser,
-            'X-Origin': ORIGIN,
-          }
-        : s.visitorData
-          ? { 'X-Goog-Visitor-Id': s.visitorData }
-          : {}),
+      ...(s.visitorData ? { 'X-Goog-Visitor-Id': s.visitorData } : {}),
     },
     body: JSON.stringify({
       context: {
-        client: { clientName: 'WEB_REMIX', clientVersion: s.clientVersion, hl: HL, gl: GL, ...(auth ? {} : { visitorData: s.visitorData }) },
+        client: { clientName: 'WEB_REMIX', clientVersion: s.clientVersion, hl: HL, gl: GL, visitorData: s.visitorData },
         user: { lockedSafetyMode: false },
       },
       ...(continuation && endpoint === '/next' ? { continuation } : {}),
       ...body,
     }),
   });
-  if (!r.ok && auth && (r.status === 401 || r.status === 403)) {
-    // the saved sign-in stopped working: answer as a signed-out visitor instead of failing
-    return ytAuth.run(null, () => call(endpoint, args));
-  }
-  if (!r.ok) {
-    const err = new Error(`YouTube Music responded ${r.status} for ${endpoint}`) as Error & { status?: number };
-    err.status = r.status;
-    throw err;
-  }
+  if (!r.ok) throw new Error(`YouTube Music responded ${r.status} for ${endpoint}`);
   return r.json();
 }
 
 // ---------- tiny in-memory cache ----------
 const cache = new Map<string, { t: number; v: unknown }>();
-async function cached<T>(key0: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
-  // signed-in users get their own entries: their home, playlists and likes are personal
-  const key = (ytAuth.getStore()?.key ?? '') + '|' + key0;
+async function cached<T>(key: string, ttlMs: number, fn: () => Promise<T>): Promise<T> {
   const hit = cache.get(key);
   if (hit && Date.now() - hit.t < ttlMs) return hit.v as T;
   const v = await fn();

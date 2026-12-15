@@ -16,7 +16,7 @@ import Search, { SearchBox } from './pages/Search';
 import Explore, { BrowseMore, Mood } from './pages/Explore';
 import Collection from './pages/Collection';
 import Artist from './pages/Artist';
-import Library, { HistoryPage, Liked, LocalPlaylistPage, YouTubeHistoryPage } from './pages/Library';
+import Library, { HistoryPage, Liked, LocalPlaylistPage } from './pages/Library';
 import Settings from './pages/Settings';
 import { YouTubeEngine } from './components/YouTubeEngine';
 import { NowPlaying, PlayerBar } from './components/Player';
@@ -26,7 +26,6 @@ import { useClock, usePlayer } from './store/player';
 import { useLibrary } from './store/library';
 import { useSettings } from './store/settings';
 import { useAccount } from './store/account';
-import { useYtAccount } from './store/ytaccount';
 import { accentFor, useArtworkHue, useMediaQuery } from './hooks';
 import { refreshGlass } from './glass';
 import { hiRes } from './types';
@@ -42,7 +41,6 @@ function Logo() {
 function Sidebar() {
   const playlists = useLibrary((s) => s.playlists);
   const user = useAccount((s) => s.user);
-  const yt = useYtAccount((s) => s.profile);
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -74,14 +72,8 @@ function Sidebar() {
         {!playlists.length && <p className="side-empty">Playlists you make show up here</p>}
       </div>
       <NavLink to="/settings" className="side-foot">
-        {yt?.photo ? (
-          <img className="side-avatar" src={yt.photo} alt="" referrerPolicy="no-referrer" />
-        ) : user ? (
-          <UserRound size={18} />
-        ) : (
-          <SettingsIcon size={18} />
-        )}
-        <span>{yt?.name || user?.username || 'Settings'}</span>
+        {user ? <UserRound size={18} /> : <SettingsIcon size={18} />}
+        <span>{user ? user.username : 'Settings'}</span>
       </NavLink>
     </aside>
   );
@@ -243,7 +235,6 @@ function Shell() {
   useShortcuts();
   useEffect(() => {
     void useAccount.getState().init();
-    void useYtAccount.getState().init();
   }, []);
   // the glass wallpaper follows the artwork, swapped once the new image has loaded
   useEffect(() => {
@@ -273,7 +264,6 @@ function Shell() {
           <Route path="/library" element={<Library />} />
           <Route path="/library/liked" element={<Liked />} />
           <Route path="/library/history" element={<HistoryPage />} />
-          <Route path="/library/youtube-history" element={<YouTubeHistoryPage />} />
           <Route path="/library/playlist/:id" element={<LocalPlaylistPage />} />
           <Route path="/settings" element={<Settings />} />
           <Route path="*" element={<div className="page muted">This page doesn't exist</div>} />

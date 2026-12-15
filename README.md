@@ -14,7 +14,7 @@ A free, web-based music player for **YouTube Music**, with its own interface, in
 - **Crossfade**: off, a smooth crossfade, or a *DJ mix* where the next song comes in underneath before the current one drops out. Length 2–14 s. (Not on iPhone and iPad, where Safari can't run two players at once.)
 - **Time-synced lyrics from five free sources**, no keys needed: [LRCLIB](https://lrclib.net), KuGou and NetEase (synced), plus YouTube Music and [lyrics.ovh](https://lyrics.ovh) (plain text). *Automatic* asks the synced sources at the same time and uses the first good match; you can also pick a source in Settings or from the lyrics view. Tap a line to seek.
 - **Library**: liked songs, your own playlists, saved albums and artists, and history. Stored in your browser, with JSON export and import.
-- **Sign in with YouTube Music** (optional), like SimpMusic: your own Home and radio, your YouTube Music playlists, liked music and history, and likes saved back to your account (see below)
+- **Optional accounts** that keep the library the same on every device (see below)
 - **Background playback**: if the browser pauses the music when you lock the screen or switch apps, Tunevera starts it again (Android and desktop; iPhone stops YouTube's player when locked)
 - **Settings**: dark, light or automatic theme; *Liquid glass* (see-through, refracting controls that take their colour from the artwork); colour from artwork; crossfade; lyrics source
 - Lock-screen and media-key controls (Media Session), keyboard shortcuts, a responsive mobile layout and an installable PWA
@@ -65,22 +65,11 @@ Optional environment variables: `PORT`, `YT_LOCATION` (region, default `US`), `Y
 
 **Any Node host** (Render, Railway, Fly.io, a VPS and so on): use `npm install && npm run build` to build and `npm start` to run.
 
-### Sign in with YouTube Music (optional)
+### Accounts (optional)
 
-A website can't show Google's sign-in page and read the result the way a phone app's built-in browser can, so Tunevera uses the same method as ytmusicapi: the account's cookie, copied once.
+Without accounts everything still works; the library just stays in one browser.
 
-1. On a computer, open a private window, go to music.youtube.com and sign in.
-2. Open the developer tools (F12), choose **Network** and click anything on the page.
-3. Click a `browse` or `next` request and copy the whole `cookie` value under *Request headers*.
-4. In Tunevera, open **Settings → Account → Sign in** and paste it. Close the private window without signing out.
-
-The cookie is a key to your Google account, so only use it on a Tunevera you deployed yourself. It is kept in your browser as an HttpOnly cookie (page scripts can't read it) and passed to YouTube Music with each request; the server doesn't store it. Signed-in responses are marked private so they're never cached for anyone else.
-
-### Tunevera sync (optional)
-
-Without YouTube, a Tunevera username can keep the app's own library the same on every device. This section only appears in Settings once the server has storage for it.
-
-- **On Vercel**, accounts need a small database, because serverless functions have no lasting disk. In your project on vercel.com, open **Storage → Create Database → Upstash (Redis)**, pick the free plan and connect it to the project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables for you (`UPSTASH_REDIS_REST_URL` / `_TOKEN` work too). **Redeploy**, and *Settings → Tunevera sync* lets people sign up.
+- **On Vercel**, accounts need a small database, because serverless functions have no lasting disk. In your project on vercel.com, open **Storage → Create Database → Upstash (Redis)**, pick the free plan and connect it to the project. Vercel adds the `KV_REST_API_URL` and `KV_REST_API_TOKEN` variables for you (`UPSTASH_REDIS_REST_URL` / `_TOKEN` work too). **Redeploy**, and *Settings → Account* lets people sign up.
 - **On your own computer or server**, accounts work out of the box: they are saved in `data/tunevera-db.json` (or under `DATA_DIR`).
 
 Passwords are hashed with scrypt. Sessions use an HttpOnly cookie, sign-up and sign-in are rate limited, and the API only accepts JSON from the app's own origin. Signing in on a new device merges both libraries; after that, the most recent change wins.
@@ -98,8 +87,7 @@ server/
   yt.ts         InnerTube client, endpoints (home, search, album, artist, next…) + caching
   parse.ts      Normalisers: raw YouTube Music JSON → Item / Section objects
   lyrics.ts     Lyrics providers, title clean-up and matching
-  account.ts    Tunevera sync accounts: sign-up, sessions and library sync (/api/account/*)
-  ytauth.ts     Sign in with a YouTube Music cookie; playlists, history and likes (/api/yt/*)
+  account.ts    Sign-up, sign-in, sessions and library sync (/api/account/*)
   store.ts      Storage for accounts: Upstash Redis or a local JSON file
 src/
   components/   YouTubeEngine (two-deck playback + crossfade), Player (bar + Now Playing), cards, rows, menus

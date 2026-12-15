@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { Item } from '../types';
-import { useYtAccount } from './ytaccount';
 
 export interface LocalPlaylist {
   id: string;
@@ -90,12 +89,10 @@ export const useLibrary = create<LibraryState>()(
       playlists: [],
       saved: [],
       searches: [],
-      toggleLike: (t) => {
-        const was = get().liked.some((x) => x.id === t.id);
-        set((s) => ({ liked: was ? s.liked.filter((x) => x.id !== t.id) : [slim(t), ...s.liked] }));
-        // signed in with YouTube Music: the like is saved on the account too
-        if (t.type === 'song' || t.type === 'video') useYtAccount.getState().rate(t.id, !was);
-      },
+      toggleLike: (t) =>
+        set((s) => ({
+          liked: s.liked.some((x) => x.id === t.id) ? s.liked.filter((x) => x.id !== t.id) : [slim(t), ...s.liked],
+        })),
       isLiked: (id) => get().liked.some((x) => x.id === id),
       addHistory: (t) => set((s) => ({ history: [slim(t), ...s.history.filter((x) => x.id !== t.id)].slice(0, 300) })),
       clearHistory: () => set({ history: [] }),

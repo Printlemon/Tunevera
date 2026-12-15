@@ -51,7 +51,7 @@ async function getSession(): Promise<Session> {
   return session;
 }
 
-async function call(endpoint: string, args: Record<string, unknown>): Promise<Any> {
+export async function call(endpoint: string, args: Record<string, unknown>): Promise<Any> {
   const s = await getSession();
   const { continuation, ...body } = args as Any;
   const url = new URL(`${ORIGIN}/youtubei/v1${endpoint}`);
@@ -485,55 +485,15 @@ function parsePanelVideo(v: Any): Item | null {
   };
 }
 
-// ---------- Lyrics ----------
-export interface Lyrics {
-  source: string;
-  plain?: string;
-  synced?: { time: number; text: string }[];
-}
-
-function parseLrc(lrc: string): { time: number; text: string }[] {
-  const out: { time: number; text: string }[] = [];
-  for (const line of lrc.split('\n')) {
-    const m = line.match(/^\[(\d+):(\d+(?:\.\d+)?)\](.*)$/);
-    if (m) out.push({ time: +m[1] * 60 + +m[2], text: m[3].trim() });
-  }
-  return out;
-}
-
-export async function lyrics(videoId: string, title?: string, artist?: string, durationSec?: number): Promise<Lyrics | null> {
-  return cached(`lyr:${videoId}`, 60 * MIN, async () => {
-    // 1) LRCLIB: free, keyless, time-synced lyrics
-    if (title && artist) {
-      try {
-        const u = new URL('https://lrclib.net/api/get');
-        u.searchParams.set('track_name', title);
-        u.searchParams.set('artist_name', artist);
-        if (durationSec) u.searchParams.set('duration', String(Math.round(durationSec)));
-        let r = await fetch(u, { headers: { 'User-Agent': 'Tunevera (https://github.com/Printlemon/Tunevera)' } });
-        let j: Any = r.ok ? await r.json() : null;
-        if (!j?.syncedLyrics && !j?.plainLyrics) {
-          const s = new URL('https://lrclib.net/api/search');
-          s.searchParams.set('track_name', title);
-          s.searchParams.set('artist_name', artist);
-          r = await fetch(s, { headers: { 'User-Agent': 'Tunevera (https://github.com/Printlemon/Tunevera)' } });
-          const arr: Any[] = r.ok ? await r.json() : [];
-          j = arr.find((x) => x.syncedLyrics) || arr[0];
-        }
-        if (j?.syncedLyrics) return { source: 'LRCLIB', synced: parseLrc(j.syncedLyrics), plain: j.plainLyrics };
-        if (j?.plainLyrics) return { source: 'LRCLIB', plain: j.plainLyrics };
-      } catch {
-        /* fall through */
-      }
-    }
-    // 2) YouTube Music's own (unsynced) lyrics tab
-    const n = await next(videoId);
-    if (!n.lyricsId) return null;
-    const d = await call('/browse', { browseId: n.lyricsId });
-    const shelf = findKey(d, 'musicDescriptionShelfRenderer');
-    if (!shelf) return null;
-    return { source: text(shelf.footer) || 'YouTube Music', plain: text(shelf.description) };
-  });
+// ---------- Lyrics (YouTube Music's own, unsynced) ----------
+export async function ytMusicLyrics(videoId: string): Promise<{ text: string; source: string } | null> {
+  const n = await next(videoId);
+  if (!n.lyricsId) return null;
+  const d = await call('/browse', { browseId: n.lyricsId });
+  const shelf = findKey(d, 'musicDescriptionShelfRenderer');
+  const body = text(shelf?.description);
+  if (!body) return null;
+  return { text: body, source: text(shelf.footer).replace(/^Source:\s*/i, '') };
 }
 
 export async function related(videoId: string): Promise<Section[]> {

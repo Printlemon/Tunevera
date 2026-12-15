@@ -62,6 +62,8 @@ export interface NextResult {
 }
 
 export interface Lyrics {
+  /** null when no source had lyrics */
+  provider: string | null;
   source: string;
   plain?: string;
   synced?: { time: number; text: string }[];
@@ -83,6 +85,29 @@ export const isPlayable = (i: Item) => i.type === 'song' || i.type === 'video' |
 
 export const artistNames = (i: Pick<Item, 'artists' | 'subtitle'>) =>
   i.artists.length ? i.artists.map((a) => a.name).join(', ') : i.subtitle;
+
+/**
+ * Title and artist for display. Music videos lose "(Official Video)" and similar tags, and
+ * "Artist - Song" uploads by a channel like "ArtistVEVO" read as "Song" by "Artist".
+ */
+export function display(i: Pick<Item, 'type' | 'title' | 'artists' | 'subtitle'>): { title: string; artist: string; split: boolean } {
+  const artist = artistNames(i);
+  if (i.type !== 'video') return { title: i.title, artist, split: false };
+  const t = i.title
+    .replace(/\s*[([](?:official|lyrics?|audio|video|music video|hd|hq|4k|visuali[sz]er|mv)[^)\]]*[)\]]/gi, '')
+    .trim();
+  const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (m) {
+    const squash = (x: string) => x.toLowerCase().replace(/vevo$|\s*-\s*topic$/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+    const a = squash(artist);
+    const l = squash(m[1]);
+    if (a && l && (l.includes(a) || a.includes(l))) return { title: m[2], artist: m[1], split: true };
+  }
+  return { title: t || i.title, artist, split: false };
+}
+
+/** YouTube's 4:3 thumbnails carry black bars above and below a 16:9 picture */
+export const isLetterboxed = (url?: string) => !!url && /i\.ytimg\.com\/vi\/[^/]+\/(hq|sd)?default\.jpg$/.test(url);
 
 export function parseDuration(d?: string): number {
   if (!d) return 0;

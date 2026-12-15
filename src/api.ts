@@ -30,9 +30,48 @@ export const api = {
   browse: (id: string, params?: string) => get<{ title: string; items: Item[] }>(`/api/browse/${encodeURIComponent(id)}`, { params }),
   next: (o: { videoId?: string; playlistId?: string; params?: string }) => get<NextResult>('/api/next', o),
   nextMore: (playlistId: string, continuation: string) => get<NextResult>('/api/next', { playlistId, continuation }),
-  lyrics: (id: string, title: string, artist: string, duration?: number) =>
-    get<Lyrics | null>(`/api/lyrics/${id}`, { title, artist, duration }),
+  lyrics: (q: { id: string; title: string; artist: string; album?: string; duration?: number; provider?: string }) =>
+    get<Lyrics>(`/api/lyrics/${encodeURIComponent(q.id)}`, {
+      title: q.title,
+      artist: q.artist,
+      album: q.album,
+      duration: q.duration,
+      provider: q.provider === 'auto' ? undefined : q.provider,
+    }),
   related: (id: string) => get<Section[]>(`/api/related/${id}`),
+};
+
+// ------------------------------------------------------------------ accounts
+
+export interface AccountStatus {
+  enabled: boolean;
+  storage?: 'redis' | 'file';
+  user: { username: string } | null;
+  error?: string;
+}
+
+async function send<T>(method: 'POST' | 'PUT', path: string, body: unknown = {}): Promise<T> {
+  const r = await fetch(BASE + path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error || r.statusText);
+  return j as T;
+}
+
+export const accountApi = {
+  status: () => get<AccountStatus>('/api/account', { t: Date.now() }),
+  signup: (username: string, password: string) =>
+    send<{ user: { username: string } }>('POST', '/api/account/signup', { username, password }),
+  login: (username: string, password: string) =>
+    send<{ user: { username: string } }>('POST', '/api/account/login', { username, password }),
+  logout: () => send('POST', '/api/account/logout'),
+  remove: (password: string) => send('POST', '/api/account/delete', { password }),
+  pull: () => get<{ data: unknown; updatedAt: number }>('/api/account/library', { t: Date.now() }),
+  push: (data: unknown, updatedAt: number) => send<{ updatedAt: number }>('PUT', '/api/account/library', { data, updatedAt }),
 };
 
 /** Minimal data-fetching hook with cancellation */

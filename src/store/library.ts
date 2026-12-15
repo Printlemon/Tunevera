@@ -9,7 +9,18 @@ export interface LocalPlaylist {
   createdAt: number;
 }
 
+/** The part of the library that is backed up and synced */
+export interface LibraryData {
+  liked: Item[];
+  history: Item[];
+  playlists: LocalPlaylist[];
+  saved: Item[];
+  searches: string[];
+}
+
 interface LibraryState {
+  /** When the synced data last changed (ms) */
+  updatedAt: number;
   liked: Item[];
   history: Item[];
   playlists: LocalPlaylist[];
@@ -30,6 +41,30 @@ interface LibraryState {
   removeSearch: (q: string) => void;
   importData: (json: string) => void;
   exportData: () => string;
+  snapshot: () => LibraryData;
+  /** Replace everything with data from another device */
+  replace: (d: Partial<LibraryData>, updatedAt: number) => void;
+  /** Combine with data from another device, keeping both */
+  merge: (d: Partial<LibraryData>) => void;
+}
+
+const byId = <T extends { id: string }>(a: T[] = [], b: T[] = []) => {
+  const seen = new Set(a.map((x) => x.id));
+  return [...a, ...b.filter((x) => !seen.has(x.id))];
+};
+
+export function mergeLibraries(a: Partial<LibraryData>, b: Partial<LibraryData>): LibraryData {
+  const playlists = byId(a.playlists, b.playlists).map((p) => {
+    const other = (b.playlists || []).find((x) => x.id === p.id);
+    return other && other !== p ? { ...p, tracks: byId(p.tracks, other.tracks) } : p;
+  });
+  return {
+    liked: byId(a.liked, b.liked),
+    saved: byId(a.saved, b.saved),
+    playlists,
+    history: byId(a.history, b.history).slice(0, 300),
+    searches: [...new Set([...(a.searches || []), ...(b.searches || [])])].slice(0, 20),
+  };
 }
 
 const slim = (t: Item): Item => ({
@@ -48,6 +83,7 @@ const slim = (t: Item): Item => ({
 export const useLibrary = create<LibraryState>()(
   persist(
     (set, get) => ({
+      updatedAt: 0,
       liked: [],
       history: [],
       playlists: [],
@@ -90,14 +126,23 @@ export const useLibrary = create<LibraryState>()(
       },
       importData: (json) => {
         const d = JSON.parse(json);
-        if (d?.app !== 'tunevera') throw new Error('Not a Tunevera backup');
-        set((s) => ({
-          liked: [...(d.liked || []), ...s.liked.filter((x) => !(d.liked || []).some((y: Item) => y.id === x.id))],
-          playlists: [...(d.playlists || []), ...s.playlists.filter((x) => !(d.playlists || []).some((y: LocalPlaylist) => y.id === x.id))],
-          saved: [...(d.saved || []), ...s.saved.filter((x) => !(d.saved || []).some((y: Item) => y.id === x.id))],
-          history: d.history || s.history,
-        }));
+        if (d?.app !== 'tunevera') throw new Error('This file is not a Tunevera backup');
+        get().merge(d);
       },
+      snapshot: () => {
+        const { liked, history, playlists, saved, searches } = get();
+        return { liked, history, playlists, saved, searches };
+      },
+      replace: (d, updatedAt) =>
+        set({
+          liked: d.liked || [],
+          history: d.history || [],
+          playlists: d.playlists || [],
+          saved: d.saved || [],
+          searches: d.searches || [],
+          updatedAt,
+        }),
+      merge: (d) => set(mergeLibraries(get().snapshot(), d)),
     }),
     { name: 'tunevera-library' },
   ),

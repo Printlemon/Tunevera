@@ -1,10 +1,58 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { api } from '../api';
 import { isPlayable, type Item } from '../types';
 import { toast } from './toast';
 
 export type Repeat = 'off' | 'all' | 'one';
+
+/**
+ * Playback position. Kept apart from the main player store because it changes four times a
+ * second, and the main store is saved to localStorage on every change.
+ */
+export const useClock = create<{ time: number; duration: number }>()(() => ({ time: 0, duration: 0 }));
+
+/** Last position of the current track, saved every few seconds so a reload resumes there */
+const RESUME_KEY = 'tunevera-resume';
+export function saveResume(id: string, time: number) {
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify({ id, time: Math.floor(time) }));
+  } catch {
+    /* storage full or blocked */
+  }
+}
+export function readResume(id: string): number {
+  try {
+    const r = JSON.parse(localStorage.getItem(RESUME_KEY) || 'null');
+    return r?.id === id ? Number(r.time) || 0 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** localStorage, but writes are coalesced so bursts of changes cost one write */
+const pending = new Map<string, string>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+const flush = () => {
+  flushTimer = null;
+  for (const [k, v] of pending) {
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      /* ignore */
+    }
+  }
+  pending.clear();
+};
+const lazyStorage: StateStorage = {
+  getItem: (k) => localStorage.getItem(k),
+  setItem: (k, v) => {
+    pending.set(k, v);
+    flushTimer ??= setTimeout(flush, 400);
+  },
+  removeItem: (k) => localStorage.removeItem(k),
+};
+if (typeof window !== 'undefined') addEventListener('pagehide', flush);
 
 /** Implemented by the playback engine (YouTube iframe) */
 export interface Engine {
@@ -18,8 +66,6 @@ interface PlayerState {
   index: number;
   playing: boolean;
   buffering: boolean;
-  time: number;
-  duration: number;
   volume: number;
   muted: boolean;
   shuffle: boolean;
@@ -55,7 +101,11 @@ interface PlayerState {
   setNowPlaying: (v: boolean) => void;
   setVideoMode: (v: boolean) => void;
   setSleep: (minutes: number | 'track' | null) => void;
+  /** Queue position that follows the current one, or -1 */
+  nextIndex: () => number;
   _progress: (time: number, duration: number) => void;
+  /** The engine has already started this queue position (crossfade): move there without reloading */
+  _advance: (index: number) => void;
   _ensureMore: () => void;
 }
 
@@ -78,8 +128,6 @@ export const usePlayer = create<PlayerState>()(
       index: 0,
       playing: false,
       buffering: false,
-      time: 0,
-      duration: 0,
       volume: 80,
       muted: false,
       shuffle: false,
@@ -94,7 +142,7 @@ export const usePlayer = create<PlayerState>()(
       current: () => get().queue[get().index],
 
       playTrack: (t, opts = {}) => {
-        set({ queue: [t], index: 0, playing: true, time: 0, radio: null, nonce: get().nonce + 1 });
+        set({ queue: [t], index: 0, playing: true, radio: null, nonce: get().nonce + 1 });
         if (opts.radio !== false) {
           api
             .next({ videoId: t.id })
@@ -122,7 +170,7 @@ export const usePlayer = create<PlayerState>()(
           queue: list,
           index,
           playing: true,
-          time: 0,
+         
           shuffle: !!opts.shuffle,
           radio: opts.radioId ? { playlistId: opts.radioId } : null,
           nonce: get().nonce + 1,
@@ -137,7 +185,7 @@ export const usePlayer = create<PlayerState>()(
             queue: r.tracks,
             index: 0,
             playing: true,
-            time: 0,
+           
             shuffle: false,
             radio: r.playlistId ? { playlistId: r.playlistId, continuation: r.continuation } : null,
             nonce: get().nonce + 1,
@@ -184,7 +232,7 @@ export const usePlayer = create<PlayerState>()(
 
       jump: (i) => {
         if (i < 0 || i >= get().queue.length) return;
-        set({ index: i, playing: true, time: 0, nonce: get().nonce + 1 });
+        set({ index: i, playing: true, nonce: get().nonce + 1 });
         get()._ensureMore();
       },
 
@@ -194,11 +242,11 @@ export const usePlayer = create<PlayerState>()(
           set({ playing: false, sleepAt: null });
           return toast('Sleep timer: paused');
         }
-        if (auto && repeat === 'one') return set({ time: 0, nonce: get().nonce + 1, playing: true });
+        if (auto && repeat === 'one') return set({ nonce: get().nonce + 1, playing: true });
         if (index + 1 < queue.length) {
-          set({ index: index + 1, time: 0, playing: true, nonce: get().nonce + 1 });
+          set({ index: index + 1, playing: true, nonce: get().nonce + 1 });
         } else if (repeat === 'all' && queue.length) {
-          set({ index: 0, time: 0, playing: true, nonce: get().nonce + 1 });
+          set({ index: 0, playing: true, nonce: get().nonce + 1 });
         } else if (auto) {
           set({ playing: false });
         }
@@ -206,12 +254,12 @@ export const usePlayer = create<PlayerState>()(
       },
 
       prev: () => {
-        const { time, index } = get();
-        if (time > 4 || index === 0) {
+        const { index } = get();
+        if (useClock.getState().time > 4 || index === 0) {
           get().seek(0);
           return;
         }
-        set({ index: index - 1, time: 0, playing: true, nonce: get().nonce + 1 });
+        set({ index: index - 1, playing: true, nonce: get().nonce + 1 });
       },
 
       toggle: () => {
@@ -220,7 +268,7 @@ export const usePlayer = create<PlayerState>()(
       },
       setPlaying: (p) => set({ playing: p }),
       seek: (t) => {
-        set({ time: t });
+        useClock.setState({ time: t });
         engine?.seek(t);
       },
       setVolume: (v) => set({ volume: Math.max(0, Math.min(100, v)), muted: false }),
@@ -252,7 +300,21 @@ export const usePlayer = create<PlayerState>()(
           set({ playing: false, sleepAt: null });
           toast('Sleep timer: paused');
         }
-        set({ time, duration: duration || get().duration });
+        useClock.setState({ time, duration: duration || useClock.getState().duration });
+      },
+
+      nextIndex: () => {
+        const { index, queue, repeat } = get();
+        if (index + 1 < queue.length) return index + 1;
+        if (repeat === 'all' && queue.length > 1) return 0;
+        return -1;
+      },
+
+      _advance: (i) => {
+        if (i < 0 || i >= get().queue.length) return;
+        set({ index: i, playing: true });
+        useClock.setState({ time: 0 });
+        get()._ensureMore();
       },
 
       _ensureMore: async () => {
@@ -282,10 +344,10 @@ export const usePlayer = create<PlayerState>()(
     }),
     {
       name: 'tunevera-player',
+      storage: createJSONStorage(() => lazyStorage),
       partialize: (s) => ({
         queue: s.queue.slice(0, 500),
         index: s.index,
-        time: s.time,
         volume: s.volume,
         muted: s.muted,
         shuffle: s.shuffle,

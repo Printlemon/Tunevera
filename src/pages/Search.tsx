@@ -55,12 +55,12 @@ export function SearchBox({ autoFocus }: { autoFocus?: boolean }) {
           go(sel >= 0 && list[sel] ? list[sel] : q);
         }}
       >
-        <SearchIcon size={18} className="search-icon" />
+        <SearchIcon size={16} className="search-icon" />
         <input
           ref={input}
           value={q}
           autoFocus={autoFocus}
-          placeholder="Songs, albums, artists, podcasts"
+          placeholder="Search"
           onChange={(e) => {
             setQ(e.target.value);
             setSel(-1);
@@ -79,6 +79,9 @@ export function SearchBox({ autoFocus }: { autoFocus?: boolean }) {
             <X size={16} />
           </button>
         )}
+        <kbd className="search-kbd desktop-only" aria-hidden>
+          /
+        </kbd>
       </form>
       {focus && (list.length > 0 || sugg.items.length > 0) && (
         <div className="suggest">
@@ -154,6 +157,7 @@ export default function Search() {
             <button
               key={f}
               className={`chip ${filter === f ? 'active' : ''}`}
+              aria-pressed={filter === f}
               onClick={() => setParams(f ? { q, filter: f } : { q })}
             >
               {label}
@@ -177,18 +181,18 @@ export default function Search() {
                   <div className="row-btns">
                     {data.top.mixPlaylistId && (
                       <button
-                        className="pill accent"
+                        className="btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           playRadio({ playlistId: data.top!.mixPlaylistId });
                         }}
                       >
-                        <Radio size={16} /> Mix
+                        <Radio size={16} /> Radio
                       </button>
                     )}
                     {data.top.type === 'song' && (
-                      <button className="pill accent">
-                        <Play size={16} fill="currentColor" /> Play
+                      <button className="btn primary">
+                        <Play size={16} fill="currentColor" strokeWidth={0} /> Play
                       </button>
                     )}
                   </div>
@@ -196,7 +200,7 @@ export default function Search() {
               </div>
             </section>
           )}
-          {!items.length && <p className="muted note">No results for “{q}”. Try a different filter or keywords.</p>}
+          {!items.length && <p className="muted note">Nothing found for “{q}”</p>}
           {gridFilter ? (
             <div className="grid">
               {items.map((it) => (
@@ -207,7 +211,7 @@ export default function Search() {
             <>
               {tracks.length > 0 && (
                 <section className="shelf">
-                  {!filter && <h2>Songs & videos</h2>}
+                  {!filter && <h2>Songs and videos</h2>}
                   <div className="list">
                     {tracks.map((t) => (
                       <TrackRow key={t.id} item={t} />
@@ -217,7 +221,7 @@ export default function Search() {
               )}
               {others.length > 0 && (
                 <section className="shelf">
-                  <h2>Artists, albums & playlists</h2>
+                  <h2>Artists, albums and playlists</h2>
                   <div className="grid">
                     {others.map((it) => (
                       <Card key={it.id} item={it} />
@@ -230,7 +234,7 @@ export default function Search() {
           {cont && (
             <div className="center">
               <button
-                className="pill"
+                className="btn"
                 onClick={async () => {
                   const r = await api.searchMore(cont);
                   setExtra((e) => [...e, ...r.items]);

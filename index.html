@@ -1,13 +1,27 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0b0b10" />
-    <meta name="description" content="Tunevera — a clean, free music player for YouTube Music" />
+    <meta name="theme-color" content="#0f0f10" />
+    <meta name="description" content="A calm, free music player for YouTube Music" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Tunevera</title>
+    <script>
+      // Theme and glass before the first paint, so the page never flashes the wrong look.
+      (function () {
+        var s = {};
+        try { s = (JSON.parse(localStorage.getItem('tunevera-settings') || '{}').state) || {}; } catch (e) {}
+        var t = s.theme || 'system';
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+        var r = document.documentElement;
+        r.dataset.theme = t;
+        r.style.colorScheme = t;
+        if (s.glass !== false) r.classList.add('lg');
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#0f0f10' : '#fafafa');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

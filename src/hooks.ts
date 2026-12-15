@@ -3,42 +3,45 @@ import { useNavigate } from 'react-router-dom';
 import { usePlayer } from './store/player';
 import { isPlayable, type Item } from './types';
 
-/** Dominant, readable accent color from an artwork URL (images must be CORS-enabled). */
-const colorCache = new Map<string, string>();
-export function useDominantColor(url?: string, fallback = '#a78bfa'): string {
-  const [c, setC] = useState(() => (url && colorCache.get(url)) || fallback);
+/** Hue and saturation of an artwork's most colourful area (images must be CORS-enabled) */
+export interface Hue {
+  h: number;
+  s: number;
+}
+const hueCache = new Map<string, Hue | null>();
+export function useArtworkHue(url?: string): Hue | null {
+  const [c, setC] = useState<Hue | null>(() => (url && hueCache.get(url)) || null);
   useEffect(() => {
-    if (!url) return setC(fallback);
-    const hit = colorCache.get(url);
-    if (hit) return setC(hit);
+    if (!url) return setC(null);
+    if (hueCache.has(url)) return setC(hueCache.get(url)!);
     let alive = true;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      let out: Hue | null = null;
       try {
         const cv = document.createElement('canvas');
         cv.width = cv.height = 24;
         const ctx = cv.getContext('2d', { willReadFrequently: true })!;
         ctx.drawImage(img, 0, 0, 24, 24);
         const d = ctx.getImageData(0, 0, 24, 24).data;
-        // weight pixels by saturation so we don't just get grey/black
+        // weight pixels by saturation so greys and blacks don't win
         let r = 0, g = 0, b = 0, w = 0;
         for (let i = 0; i < d.length; i += 4) {
           const mx = Math.max(d[i], d[i + 1], d[i + 2]);
           const mn = Math.min(d[i], d[i + 1], d[i + 2]);
           const sat = mx ? (mx - mn) / mx : 0;
-          const lum = mx / 255;
-          const wt = 0.05 + sat * sat * (lum > 0.15 ? 1 : 0.2);
+          const wt = 0.05 + sat * sat * (mx > 40 ? 1 : 0.2);
           r += d[i] * wt; g += d[i + 1] * wt; b += d[i + 2] * wt; w += wt;
         }
-        const col = boost(r / w, g / w, b / w);
-        colorCache.set(url, col);
-        if (alive) setC(col);
+        out = toHue(r / w / 255, g / w / 255, b / w / 255);
       } catch {
-        if (alive) setC(fallback);
+        out = null;
       }
+      hueCache.set(url, out);
+      if (alive) setC(out);
     };
-    img.onerror = () => alive && setC(fallback);
+    img.onerror = () => alive && setC(null);
     img.src = url;
     return () => {
       alive = false;
@@ -47,24 +50,25 @@ export function useDominantColor(url?: string, fallback = '#a78bfa'): string {
   return c;
 }
 
-/** Push the color into a pleasant, readable range on a dark background */
-function boost(r: number, g: number, b: number): string {
-  r /= 255; g /= 255; b /= 255;
+function toHue(r: number, g: number, b: number): Hue | null {
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-  let h = 0;
-  const l0 = (mx + mn) / 2;
   const dlt = mx - mn;
-  let s = dlt === 0 ? 0 : dlt / (1 - Math.abs(2 * l0 - 1));
-  if (dlt) {
-    if (mx === r) h = ((g - b) / dlt) % 6;
-    else if (mx === g) h = (b - r) / dlt + 2;
-    else h = (r - g) / dlt + 4;
-    h *= 60;
-    if (h < 0) h += 360;
-  }
-  s = Math.min(0.85, Math.max(s, dlt < 0.05 ? 0 : 0.45));
-  const l = Math.min(0.72, Math.max(0.62, l0));
-  return `hsl(${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%)`;
+  if (dlt < 0.06) return null; // essentially grey: keep the default accent
+  const l = (mx + mn) / 2;
+  const s = dlt / (1 - Math.abs(2 * l - 1));
+  let h = mx === r ? ((g - b) / dlt) % 6 : mx === g ? (b - r) / dlt + 2 : (r - g) / dlt + 4;
+  h *= 60;
+  if (h < 0) h += 360;
+  return { h: Math.round(h), s };
+}
+
+/** An accent that reads well on the current theme */
+export function accentFor(hue: Hue | null, theme: 'dark' | 'light'): string {
+  if (!hue) return theme === 'dark' ? 'hsl(36 58% 66%)' : 'hsl(30 72% 36%)';
+  const s = Math.round(Math.min(0.72, Math.max(0.38, hue.s)) * 100);
+  // yellows and greens look brighter than blues at the same lightness
+  const yellowish = hue.h > 40 && hue.h < 170;
+  return theme === 'dark' ? `hsl(${hue.h} ${s}% ${yellowish ? 60 : 68}%)` : `hsl(${hue.h} ${s}% ${yellowish ? 30 : 40}%)`;
 }
 
 /** What to do when an item (card / row) is clicked */

@@ -3,7 +3,6 @@ import { useParams } from 'react-router-dom';
 import { BookmarkCheck, BookmarkPlus, ListEnd, ListPlus, Play, Radio, Shuffle } from 'lucide-react';
 import { api, useApi } from '../api';
 import { Artists, ErrorBox, Img, Loading, Shelf, TrackRow } from '../components/common';
-import { useDominantColor } from '../hooks';
 import { useLibrary } from '../store/library';
 import { usePlayer } from '../store/player';
 import { useUi } from '../store/ui';
@@ -24,10 +23,9 @@ export function CollectionHeader({
   description?: string;
   actions: ReactNode;
 }) {
-  const color = useDominantColor(thumbnail);
   const [more, setMore] = useState(false);
   return (
-    <header className="col-head" style={{ ['--tint' as any]: color }}>
+    <header className="col-head">
       <Img src={thumbnail} className="col-art" />
       <div className="col-info">
         <div className="col-kind">{kind}</div>
@@ -51,26 +49,26 @@ export function TrackActions({ tracks, saveItem, radioId }: { tracks: Item[]; sa
   const setAdd = useUi((s) => s.setAddToPlaylist);
   return (
     <>
-      <button className="pill accent big" onClick={() => playList(tracks, 0, { radioId })} disabled={!tracks.length}>
-        <Play size={18} fill="currentColor" /> Play
+      <button className="btn primary lg" onClick={() => playList(tracks, 0, { radioId })} disabled={!tracks.length}>
+        <Play size={16} fill="currentColor" strokeWidth={0} /> Play
       </button>
-      <button className="pill big" onClick={() => playList(tracks, 0, { shuffle: true })} disabled={!tracks.length}>
-        <Shuffle size={18} /> Shuffle
+      <button className="btn lg" onClick={() => playList(tracks, 0, { shuffle: true })} disabled={!tracks.length}>
+        <Shuffle size={16} /> Shuffle
       </button>
       {radioId && (
-        <button className="icon-btn round-btn" title="Radio" onClick={() => playRadio({ playlistId: radioId })}>
-          <Radio size={18} />
+        <button className="icon-btn round-btn" aria-label="Radio" onClick={() => playRadio({ playlistId: radioId })}>
+          <Radio size={16} />
         </button>
       )}
-      <button className="icon-btn round-btn" title="Add to queue" onClick={() => addToQueue(tracks)} disabled={!tracks.length}>
-        <ListEnd size={18} />
+      <button className="icon-btn round-btn" aria-label="Add to queue" onClick={() => addToQueue(tracks)} disabled={!tracks.length}>
+        <ListEnd size={16} />
       </button>
-      <button className="icon-btn round-btn" title="Add to playlist" onClick={() => setAdd(tracks)} disabled={!tracks.length}>
-        <ListPlus size={18} />
+      <button className="icon-btn round-btn" aria-label="Add to playlist" onClick={() => setAdd(tracks)} disabled={!tracks.length}>
+        <ListPlus size={16} />
       </button>
       {saveItem && (
-        <button className={`icon-btn round-btn ${saved ? 'on' : ''}`} title={saved ? 'Saved' : 'Save to library'} onClick={() => toggleSaved(saveItem)}>
-          {saved ? <BookmarkCheck size={18} /> : <BookmarkPlus size={18} />}
+        <button className={`icon-btn round-btn ${saved ? 'on' : ''}`} aria-label={saved ? 'Remove from library' : 'Save to library'} aria-pressed={saved} onClick={() => toggleSaved(saveItem)}>
+          {saved ? <BookmarkCheck size={16} /> : <BookmarkPlus size={16} />}
         </button>
       )}
     </>
@@ -132,8 +130,8 @@ export default function Collection({ kind }: { kind: 'album' | 'playlist' }) {
       </div>
       {cont && (
         <div className="center">
-          <button className="pill" onClick={loadMore} disabled={busy}>
-            {busy ? 'Loading…' : 'Load more'}
+          <button className="btn" onClick={loadMore} disabled={busy}>
+            {busy ? 'Loading' : 'Load more'}
           </button>
         </div>
       )}
@@ -154,8 +152,8 @@ function Meta({ data, count, total }: { data: C; count: number; total: number })
         </strong>
       )}
       {rest && <span>{rest}</span>}
-      <span>
-        {data.secondSubtitle || `${count} tracks${total ? ' • ' + fmtTime(total) : ''}`}
+      <span className="num">
+        {data.secondSubtitle || `${count} songs${total ? ' · ' + fmtTime(total) : ''}`}
       </span>
     </>
   );

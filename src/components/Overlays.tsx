@@ -1,18 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  BookmarkPlus,
   Disc3,
   Heart,
+  Link2,
   ListEnd,
   ListPlus,
   ListStart,
-  Plus,
   Radio,
-  Share2,
+  Shuffle,
   Trash2,
   User,
   X,
 } from 'lucide-react';
+import { useDialog } from '../store/dialog';
 import { useUi } from '../store/ui';
 import { usePlayer } from '../store/player';
 import { useLibrary } from '../store/library';
@@ -72,7 +74,7 @@ export function ContextMenu() {
       <div
         ref={ref}
         className="menu"
-        style={{ left: pos.x, top: pos.y }}
+        style={{ left: pos.x, top: pos.y, transformOrigin: `${menu.x - pos.x}px ${menu.y - pos.y}px` }}
         onClick={(e) => e.stopPropagation()}
         role="menu"
       >
@@ -86,58 +88,58 @@ export function ContextMenu() {
         {playable && (
           <>
             <button onClick={act(() => p.playRadio({ videoId: item.id }))}>
-              <Radio size={18} /> Start radio
+              <Radio size={16} /> Start radio
             </button>
             <button onClick={act(() => p.playNext(item))}>
-              <ListStart size={18} /> Play next
+              <ListStart size={16} /> Play next
             </button>
             <button onClick={act(() => p.addToQueue(item))}>
-              <ListEnd size={18} /> Add to queue
+              <ListEnd size={16} /> Add to queue
             </button>
             <button onClick={act(() => lib.toggleLike(item))}>
-              <Heart size={18} fill={lib.isLiked(item.id) ? 'currentColor' : 'none'} />
-              {lib.isLiked(item.id) ? 'Remove from liked' : 'Like'}
+              <Heart size={16} fill={lib.isLiked(item.id) ? 'currentColor' : 'none'} />
+              {lib.isLiked(item.id) ? 'Remove from liked songs' : 'Like'}
             </button>
             <button onClick={() => setAdd([item])}>
-              <ListPlus size={18} /> Add to playlist
+              <ListPlus size={16} /> Add to playlist
             </button>
           </>
         )}
         {collection && (
           <>
             <button onClick={act(() => playCollection(item, { shuffle: true }))}>
-              <Radio size={18} /> Shuffle play
+              <Shuffle size={16} /> Shuffle
             </button>
             <button onClick={act(() => playCollection(item, { next: true }))}>
-              <ListStart size={18} /> Play next
+              <ListStart size={16} /> Play next
             </button>
             <button onClick={act(() => playCollection(item, { queue: true }))}>
-              <ListEnd size={18} /> Add to queue
+              <ListEnd size={16} /> Add to queue
             </button>
           </>
         )}
         {(collection || item.type === 'artist') && (
           <button onClick={act(() => lib.toggleSaved(item))}>
-            <Plus size={18} /> {lib.isSaved(item.id) ? 'Remove from library' : 'Save to library'}
+            <BookmarkPlus size={16} /> {lib.isSaved(item.id) ? 'Remove from library' : 'Save to library'}
           </button>
         )}
         {artist && (
           <button onClick={act(() => nav(`/artist/${artist.id}`))}>
-            <User size={18} /> Go to artist
+            <User size={16} /> Go to artist
           </button>
         )}
         {item.album?.id && (
           <button onClick={act(() => nav(`/album/${item.album!.id}`))}>
-            <Disc3 size={18} /> Go to album
+            <Disc3 size={16} /> Go to album
           </button>
         )}
         {playlistCtx && (
           <button className="danger" onClick={act(() => lib.removeFromPlaylist(playlistCtx.id, playlistCtx.index))}>
-            <Trash2 size={18} /> Remove from this playlist
+            <Trash2 size={16} /> Remove from playlist
           </button>
         )}
         <button onClick={act(share)}>
-          <Share2 size={18} /> Copy link
+          <Link2 size={16} /> Copy link
         </button>
       </div>
     </div>
@@ -159,7 +161,7 @@ export function AddToPlaylistDialog() {
     <div className="modal-backdrop" onClick={() => set(null)}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
-          <h3>Add to playlist</h3>
+          <h2>Add to playlist</h2>
           <button className="icon-btn" onClick={() => set(null)} aria-label="Close">
             <X size={20} />
           </button>
@@ -173,8 +175,8 @@ export function AddToPlaylistDialog() {
             done(`Created “${name.trim()}”`);
           }}
         >
-          <input autoFocus placeholder="New playlist name" value={name} onChange={(e) => setName(e.target.value)} />
-          <button className="pill accent" type="submit">
+          <input className="field" autoFocus placeholder="New playlist" value={name} onChange={(e) => setName(e.target.value)} aria-label="New playlist name" />
+          <button className="btn primary" type="submit" disabled={!name.trim()}>
             Create
           </button>
         </form>
@@ -190,11 +192,11 @@ export function AddToPlaylistDialog() {
               <Img src={pl.tracks[0]?.thumbnail} />
               <div>
                 <div>{pl.name}</div>
-                <small>{pl.tracks.length} tracks</small>
+                <small>{pl.tracks.length} {pl.tracks.length === 1 ? 'song' : 'songs'}</small>
               </div>
             </button>
           ))}
-          {!playlists.length && <p className="muted">No playlists yet — create one above.</p>}
+          {!playlists.length && <p className="muted small">No playlists yet</p>}
         </div>
       </div>
     </div>
@@ -210,6 +212,65 @@ export function Toasts() {
           {t.text}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Text input and confirmation dialogs (in place of window.prompt / window.confirm) */
+export function Dialogs() {
+  const d = useDialog((s) => s.open);
+  const [value, setValue] = useState('');
+  useEffect(() => {
+    if (d?.kind === 'text') setValue(d.initial ?? '');
+  }, [d]);
+  useEffect(() => {
+    if (!d) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && cancel();
+    addEventListener('keydown', k);
+    return () => removeEventListener('keydown', k);
+  });
+  if (!d) return null;
+  const finish = (v: string | boolean | null) => {
+    useDialog.setState({ open: null });
+    (d.resolve as (x: unknown) => void)(v);
+  };
+  const cancel = () => finish(d.kind === 'text' ? null : false);
+  return (
+    <div className="modal-backdrop" onClick={cancel}>
+      <form
+        className="modal small"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dlg-title"
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (d.kind === 'text') value.trim() && finish(value.trim());
+          else finish(true);
+        }}
+      >
+        <div className="modal-head">
+          <h2 id="dlg-title">{d.title}</h2>
+        </div>
+        {d.kind === 'text' ? (
+          <input className="field" autoFocus value={value} onChange={(e) => setValue(e.target.value)} aria-label={d.label} placeholder={d.label} />
+        ) : (
+          d.body && <p className="muted">{d.body}</p>
+        )}
+        <div className="modal-foot">
+          <button type="button" className="btn" onClick={cancel}>
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className={`btn ${d.kind === 'confirm' && d.danger ? 'danger' : 'primary'}`}
+            autoFocus={d.kind === 'confirm'}
+            disabled={d.kind === 'text' && !value.trim()}
+          >
+            {d.confirm}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

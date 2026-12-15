@@ -1,18 +1,18 @@
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Heart, MoreVertical, Music2, Pause, Play } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Heart, MoreHorizontal, Music2, Pause, Play } from 'lucide-react';
 import { api } from '../api';
 import { linkFor, useOpenItem } from '../hooks';
 import { toast } from '../store/toast';
 import { useLibrary } from '../store/library';
-import { usePlayer } from '../store/player';
+import { useClock, usePlayer } from '../store/player';
 import { useUi } from '../store/ui';
-import { hiRes, isPlayable, type Item, type Ref, type Section } from '../types';
+import { display, hiRes, isLetterboxed, isPlayable, type Item, type Ref, type Section } from '../types';
 
 export function Img({ src, alt = '', round, className = '' }: { src?: string; alt?: string; round?: boolean; className?: string }) {
   const [err, setErr] = useState(false);
   return (
-    <div className={`img ${round ? 'round' : ''} ${className}`}>
+    <div className={`img ${round ? 'round' : ''} ${isLetterboxed(src) ? 'yt-thumb' : ''} ${className}`}>
       {src && !err ? (
         <img src={src} alt={alt} loading="lazy" decoding="async" onError={() => setErr(true)} draggable={false} />
       ) : (
@@ -20,6 +20,16 @@ export function Img({ src, alt = '', round, className = '' }: { src?: string; al
       )}
     </div>
   );
+}
+
+/** Artist links; for a music video split as "Song" by "Artist", the channel link reads as the artist */
+export function ItemArtists({ item }: { item: Item }) {
+  const d = display(item);
+  if (d.split) {
+    const ref = item.artists.find((a) => a.id);
+    return ref ? <Artists refs={[{ ...ref, name: d.artist }]} /> : <>{d.artist}</>;
+  }
+  return <Artists refs={item.artists} fallback={item.subtitle} />;
 }
 
 export function Artists({ refs, fallback }: { refs: Ref[]; fallback?: string }) {
@@ -42,7 +52,17 @@ export function Artists({ refs, fallback }: { refs: Ref[]; fallback?: string }) 
   );
 }
 
-const Explicit = () => <span className="explicit" title="Explicit">E</span>;
+const Explicit = () => (
+  <span className="explicit" aria-label="Explicit" title="Explicit">
+    E
+  </span>
+);
+
+/** Live progress of the song that's playing, drawn as a hairline under its row */
+function ProgressLine() {
+  const p = useClock((s) => (s.duration ? Math.min(1, Math.round((s.time / s.duration) * 500) / 500) : 0));
+  return <span className="row-progress" style={{ ['--p' as any]: p }} aria-hidden />;
+}
 
 export function Equalizer({ paused }: { paused?: boolean }) {
   return (
@@ -99,29 +119,29 @@ export const TrackRow = memo(function TrackRow({
       {showIndex && (
         <div className="tr-index">
           {isCurrent ? <Equalizer paused={!playing} /> : <span className="num">{(index ?? 0) + 1}</span>}
-          <Play className="hover-play" size={16} fill="currentColor" />
+          <Play className="hover-play" size={14} fill="currentColor" strokeWidth={0} />
         </div>
       )}
       {showArt && (
         <div className="tr-art">
           <Img src={item.thumbnail} round={item.type === 'artist'} />
           {playable && (
-            <div className="tr-art-overlay">
-              {isCurrent && playing ? <Equalizer /> : <Play size={18} fill="currentColor" />}
+            <div className={`art-overlay ${isCurrent ? 'show' : ''}`}>
+              {isCurrent ? <Equalizer paused={!playing} /> : <Play size={16} fill="currentColor" strokeWidth={0} />}
             </div>
           )}
         </div>
       )}
       <div className="tr-main">
         <div className="tr-title">
-          {item.title}
+          <span className="tr-title-text">{display(item).title}</span>
           {item.explicit && <Explicit />}
         </div>
         <div className="tr-sub">
           {item.type === 'video' && <span className="tag">Video</span>}
           {item.type === 'album' && <span className="tag">Album</span>}
           {item.type === 'playlist' && <span className="tag">Playlist</span>}
-          {item.type === 'artist' ? item.subtitle : <Artists refs={item.artists} fallback={item.subtitle} />}
+          {item.type === 'artist' ? item.subtitle : <ItemArtists item={item} />}
         </div>
       </div>
       {item.album?.name && (
@@ -144,7 +164,7 @@ export const TrackRow = memo(function TrackRow({
           }}
           aria-label={liked ? 'Unlike' : 'Like'}
         >
-          <Heart size={18} fill={liked ? 'currentColor' : 'none'} />
+          <Heart size={16} fill={liked ? 'currentColor' : 'none'} />
         </button>
       )}
       <div className="tr-dur">{item.duration}</div>
@@ -156,8 +176,9 @@ export const TrackRow = memo(function TrackRow({
           openMenu(item, e, playlistCtx);
         }}
       >
-        <MoreVertical size={18} />
+        <MoreHorizontal size={16} />
       </button>
+      {isCurrent && <ProgressLine />}
     </div>
   );
 });
@@ -183,7 +204,11 @@ export function Card({ item, list }: { item: Item; list?: Item[] }) {
         <Img src={hiRes(item.thumbnail, 544)} round={round} />
         {item.type !== 'artist' && item.type !== 'profile' && (
           <button className="card-play" onClick={quickPlay} aria-label="Play">
-            {isCurrent && playing ? <Pause size={22} fill="currentColor" /> : <Play size={22} fill="currentColor" />}
+            {isCurrent && playing ? (
+              <Pause size={18} fill="currentColor" strokeWidth={0} />
+            ) : (
+              <Play size={18} fill="currentColor" strokeWidth={0} className="nudge" />
+            )}
           </button>
         )}
       </div>
@@ -223,7 +248,7 @@ export async function playCollection(item: Item, opts: { shuffle?: boolean; next
     if (opts.queue) return p.addToQueue(tracks);
     p.playList(tracks, 0, { shuffle: opts.shuffle });
   } catch (e) {
-    toast('Could not load: ' + (e as Error).message);
+    toast(`Couldn't load this: ${(e as Error).message}`);
   }
 }
 
@@ -266,15 +291,15 @@ function ShelfHeader({ section, onScroll }: { section: Section; onScroll: (d: nu
       </div>
       <div className="shelf-actions">
         {section.moreId && !section.moreId.startsWith('UC') && (
-          <Link className="pill small" to={`/browse/${section.moreId}?title=${encodeURIComponent(section.title)}`}>
+          <Link className="text-btn" to={`/browse/${section.moreId}?title=${encodeURIComponent(section.title)}`}>
             More
           </Link>
         )}
         <button className="icon-btn round-btn" onClick={() => onScroll(-1)} aria-label="Scroll left">
-          <ChevronLeft size={18} />
+          <ChevronLeft size={16} />
         </button>
         <button className="icon-btn round-btn" onClick={() => onScroll(1)} aria-label="Scroll right">
-          <ChevronRight size={18} />
+          <ChevronRight size={16} />
         </button>
       </div>
     </div>
@@ -283,9 +308,9 @@ function ShelfHeader({ section, onScroll }: { section: Section; onScroll: (d: nu
 
 export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
-    <div className="loading">
-      <div className="spinner" />
-      <span>{label}…</span>
+    <div className="loading" role="status">
+      <span className="spinner" aria-hidden />
+      <span>{label}</span>
     </div>
   );
 }
@@ -293,7 +318,7 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 export function ErrorBox({ error, children }: { error: string; children?: ReactNode }) {
   return (
     <div className="error-box">
-      <strong>Something went wrong</strong>
+      <strong>This didn't load</strong>
       <p>{error}</p>
       {children}
     </div>

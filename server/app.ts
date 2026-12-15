@@ -1,9 +1,13 @@
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
 import * as yt from './yt.js';
+import { getLyrics, PROVIDERS, type ProviderId } from './lyrics.js';
+import { account } from './account.js';
 
 export const app = express();
 app.use(cors());
+app.set('trust proxy', true);
+app.use('/api/account', account);
 
 const q = (req: Request, k: string) => {
   const v = req.query[k];
@@ -46,9 +50,23 @@ app.get('/api/next', route((r) => {
   const c = q(r, 'continuation');
   return c ? yt.nextContinuation(q(r, 'playlistId')!, c) : yt.next(q(r, 'videoId'), q(r, 'playlistId'), q(r, 'params'));
 }));
-app.get('/api/lyrics/:id', route((r) =>
-  yt.lyrics(String(r.params.id), q(r, 'title'), q(r, 'artist'), Number(q(r, 'duration')) || undefined),
-));
+app.get('/api/lyrics-providers', route(async () => PROVIDERS));
+app.get('/api/lyrics/:id', route(async (r) => {
+  const p = q(r, 'provider');
+  const provider = (PROVIDERS.some((x) => x.id === p) ? p : 'auto') as ProviderId | 'auto';
+  return (
+    (await getLyrics(
+      {
+        videoId: String(r.params.id),
+        title: q(r, 'title') || '',
+        artist: q(r, 'artist') || '',
+        album: q(r, 'album'),
+        duration: Number(q(r, 'duration')) || undefined,
+      },
+      provider,
+    )) ?? { provider: null, source: '', providers: PROVIDERS }
+  );
+}));
 app.get('/api/related/:id', route((r) => yt.related(String(r.params.id))));
 
 export default app;

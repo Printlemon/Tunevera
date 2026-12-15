@@ -1,18 +1,27 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Heart, History, Pencil, Plus, Trash2 } from 'lucide-react';
-import { Card, Img, TrackRow } from '../components/common';
+import { Card, ErrorBox, Img, Loading, TrackRow } from '../components/common';
+import { useApi, ytApi } from '../api';
+import { useYtAccount } from '../store/ytaccount';
 import { CollectionHeader, TrackActions } from './Collection';
 import { useLibrary } from '../store/library';
 import { askConfirm, askText } from '../store/dialog';
 import { fmtTime, parseDuration } from '../types';
 
-type Tab = 'playlists' | 'albums' | 'artists';
+type Tab = 'youtube' | 'playlists' | 'albums' | 'artists';
 
 export default function Library() {
   const { liked, history, playlists, saved, createPlaylist } = useLibrary();
-  const [tab, setTab] = useState<Tab>('playlists');
+  const ytSignedIn = useYtAccount((s) => s.signedIn);
+  const [tab, setTab] = useState<Tab>(ytSignedIn ? 'youtube' : 'playlists');
   const nav = useNavigate();
+  useEffect(() => {
+    if (ytSignedIn) setTab('youtube');
+    else setTab((t) => (t === 'youtube' ? 'playlists' : t));
+  }, [ytSignedIn]);
+  const tabs: Tab[] = ytSignedIn ? ['youtube', 'playlists', 'albums', 'artists'] : ['playlists', 'albums', 'artists'];
+  const tabName: Record<Tab, string> = { youtube: 'YouTube Music', playlists: 'Playlists', albums: 'Albums', artists: 'Artists' };
 
   const albums = saved.filter((s) => s.type === 'album' || s.type === 'podcast' || s.type === 'playlist');
   const artists = saved.filter((s) => s.type === 'artist');
@@ -42,12 +51,14 @@ export default function Library() {
       </div>
 
       <div className="chips">
-        {(['playlists', 'albums', 'artists'] as Tab[]).map((t) => (
+        {tabs.map((t) => (
           <button key={t} className={`chip ${tab === t ? 'active' : ''}`} onClick={() => setTab(t)} aria-pressed={tab === t}>
-            {t === 'playlists' ? 'Playlists' : t === 'albums' ? 'Albums' : 'Artists'}
+            {tabName[t]}
           </button>
         ))}
       </div>
+
+      {tab === 'youtube' && <YouTubeLibrary />}
 
       {tab === 'playlists' && (
         <div className="grid">
@@ -91,6 +102,65 @@ export default function Library() {
         </div>
       )}
 
+    </div>
+  );
+}
+
+/** The signed-in YouTube Music account's own library */
+function YouTubeLibrary() {
+  const { data, loading, error } = useApi(() => ytApi.playlists(), []);
+  return (
+    <>
+      <div className="lib-tiles yt-tiles">
+        <Link to="/playlist/LM" className="lib-tile">
+          <span className="lib-icon">
+            <Heart size={18} />
+          </span>
+          <span>
+            <strong>Liked music</strong>
+            <small>On YouTube Music</small>
+          </span>
+        </Link>
+        <Link to="/library/youtube-history" className="lib-tile">
+          <span className="lib-icon">
+            <History size={18} />
+          </span>
+          <span>
+            <strong>History</strong>
+            <small>All your devices</small>
+          </span>
+        </Link>
+      </div>
+      {loading && !data ? (
+        <Loading />
+      ) : error ? (
+        <ErrorBox error={error} />
+      ) : (
+        <div className="grid">
+          {data?.items.filter((p) => p.id !== 'LM' && p.id !== 'VLLM').map((p) => <Card key={p.id} item={p} />)}
+          {!data?.items.length && <p className="muted empty-line">Playlists on your YouTube Music account show up here</p>}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function YouTubeHistoryPage() {
+  const { data, loading, error } = useApi(() => ytApi.history(), []);
+  return (
+    <div className="page">
+      <h1 className="page-title">History</h1>
+      <p className="muted page-note">Played on YouTube Music, on any of your devices</p>
+      {loading && !data ? (
+        <Loading />
+      ) : error ? (
+        <ErrorBox error={error} />
+      ) : (
+        <div className="list">
+          {data?.items.map((t, i) => <TrackRow key={`${t.id}:${i}`} item={t} />)}
+          {!data?.items.length && <p className="muted note">Nothing played yet</p>}
+        </div>
+      )}
     </div>
   );
 }

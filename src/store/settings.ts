@@ -12,6 +12,8 @@ export interface Settings {
   crossfade: Crossfade;
   crossfadeSec: number;
   lyricsProvider: LyricsProvider;
+  /** Start the player again when the browser pauses it because the screen locked */
+  background: boolean;
 }
 
 interface SettingsState extends Settings {
@@ -27,11 +29,16 @@ export const useSettings = create<SettingsState>()(
       crossfade: 'off',
       crossfadeSec: 6,
       lyricsProvider: 'auto',
+      background: true,
       set: (patch) => set(patch),
     }),
     { name: 'tunevera-settings', version: 1 },
   ),
 );
+
+export const isIOS =
+  typeof navigator !== 'undefined' &&
+  (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1));
 
 /**
  * iPhone and iPad ignore volume changes from web pages (volume is hardware-only there),

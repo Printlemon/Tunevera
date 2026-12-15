@@ -3,8 +3,17 @@ import type { Artist, Chip, Collection, Item, Lyrics, Mood, NextResult, Section 
 
 const BASE = import.meta.env.VITE_API_BASE || '';
 
+/** Changes whenever the YouTube Music sign-in changes, so the browser doesn't reuse
+ *  responses cached for the previous account (or for no account). */
+let authEpoch = Number(localStorage.getItem('tunevera-auth-epoch')) || 0;
+export function bumpAuthEpoch() {
+  authEpoch = Date.now();
+  localStorage.setItem('tunevera-auth-epoch', String(authEpoch));
+}
+
 async function get<T>(path: string, params?: Record<string, string | number | undefined>): Promise<T> {
   const u = new URL(BASE + path, location.origin);
+  if (authEpoch) u.searchParams.set('a', String(authEpoch));
   for (const [k, v] of Object.entries(params || {})) if (v !== undefined && v !== '') u.searchParams.set(k, String(v));
   const r = await fetch(u);
   const j = await r.json();
@@ -90,3 +99,27 @@ export function useApi<T>(fn: () => Promise<T>, deps: unknown[]) {
   }, deps);
   return state;
 }
+
+// ------------------------------------------------------------------ YouTube Music sign-in
+
+export interface YtProfile {
+  name: string;
+  handle: string;
+  photo: string;
+}
+
+export interface YtStatus {
+  signedIn: boolean;
+  profile?: YtProfile | null;
+  expired?: boolean;
+  error?: string;
+}
+
+export const ytApi = {
+  status: () => get<YtStatus>('/api/yt', { t: Date.now() }),
+  login: (cookie: string, authUser: string) => send<YtStatus>('POST', '/api/yt/login', { cookie, authUser }),
+  logout: () => send<YtStatus>('POST', '/api/yt/logout'),
+  playlists: () => get<{ items: Item[] }>('/api/yt/playlists'),
+  history: () => get<{ items: Item[] }>('/api/yt/history', { t: Math.floor(Date.now() / 60000) }),
+  rate: (id: string, rating: 'like' | 'dislike' | 'none') => send<{ ok: true }>('POST', '/api/yt/rate', { id, rating }),
+};

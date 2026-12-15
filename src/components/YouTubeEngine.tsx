@@ -90,6 +90,8 @@ export function YouTubeEngine() {
   const errorStreak = useRef(0);
   const mix = useRef<Mix | null>(null);
   const failed = useRef<string | null>(null);
+  /** times the player was restarted after the browser paused it in the background */
+  const bgResumes = useRef(0);
 
   const current = usePlayer((s) => s.queue[s.index]);
   const nonce = usePlayer((s) => s.nonce);
@@ -305,6 +307,15 @@ export function YouTubeEngine() {
           usePlayer.setState({ buffering: false, ...(st.playing ? {} : { playing: true }) });
           break;
         case S.PAUSED:
+          // Paused while the page is hidden, though nobody pressed pause (lock-screen and
+          // headphone pauses go through the store first): the browser did it, so carry on.
+          if (st.playing && document.hidden && useSettings.getState().background && bgResumes.current < 5) {
+            bgResumes.current++;
+            setTimeout(() => {
+              if (usePlayer.getState().playing) decks.current[n].player.playVideo();
+            }, 400);
+            break;
+          }
           usePlayer.setState({ buffering: false, ...(st.playing ? { playing: false } : {}) });
           break;
         case S.BUFFERING:
@@ -354,9 +365,21 @@ export function YouTubeEngine() {
       if (c) saveResume(c.id, useClock.getState().time);
     };
     addEventListener('pagehide', saveNow);
+    const onVisibility = () => {
+      if (document.hidden) {
+        bgResumes.current = 0;
+        return;
+      }
+      // back in view: if the browser stopped the music while away, pick it up again
+      const d = A();
+      const st = usePlayer.getState();
+      if (d.ready && st.playing && useSettings.getState().background && d.player.getPlayerState?.() === S.PAUSED) d.player.playVideo();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       disposed = true;
       removeEventListener('pagehide', saveNow);
+      document.removeEventListener('visibilitychange', onVisibility);
       registerEngine(null);
       if (mix.current?.timer) clearInterval(mix.current.timer);
       for (const d of decks.current) {

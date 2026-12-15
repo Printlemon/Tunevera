@@ -3,11 +3,14 @@ import cors from 'cors';
 import * as yt from './yt.js';
 import { getLyrics, PROVIDERS, type ProviderId } from './lyrics.js';
 import { account } from './account.js';
+import { withYtAuth, ytAccount } from './ytauth.js';
 
 export const app = express();
 app.use(cors());
 app.set('trust proxy', true);
+app.use('/api', withYtAuth);
 app.use('/api/account', account);
+app.use('/api/yt', ytAccount);
 
 const q = (req: Request, k: string) => {
   const v = req.query[k];
@@ -19,7 +22,7 @@ const route =
   async (req: Request, res: Response) => {
     try {
       const data = await fn(req);
-      res.set('Cache-Control', 'public, max-age=120');
+      res.set('Cache-Control', res.locals.personal ? 'private, max-age=60' : 'public, max-age=120');
       res.json(data);
     } catch (e) {
       console.error(req.path, e);

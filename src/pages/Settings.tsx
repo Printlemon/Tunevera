@@ -2,20 +2,22 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Download, LogOut, RefreshCw, Upload } from 'lucide-react';
 import { Switch } from '../components/Player';
 import { useAccount } from '../store/account';
+import { useYtAccount } from '../store/ytaccount';
 import { askConfirm, askText } from '../store/dialog';
 import { useLibrary } from '../store/library';
 import { usePlayer } from '../store/player';
-import { crossfadeSupported, LYRICS_PROVIDERS, useSettings, type Crossfade, type Theme } from '../store/settings';
+import { crossfadeSupported, isIOS, LYRICS_PROVIDERS, useSettings, type Crossfade, type Theme } from '../store/settings';
 import { toast } from '../store/toast';
 
 export default function Settings() {
   return (
     <div className="page settings-page">
       <h1 className="page-title">Settings</h1>
-      <AccountSection />
+      <YouTubeAccount />
       <Appearance />
       <Playback />
       <Lyrics />
+      <AccountSection />
       <LibrarySection />
       <Shortcuts />
       <p className="muted small about">
@@ -60,28 +62,148 @@ function Seg<T extends string>({ value, options, onChange, label }: { value: T; 
   );
 }
 
+// ------------------------------------------------------------------ YouTube Music account
+
+function YouTubeAccount() {
+  const { signedIn, profile, logout } = useYtAccount();
+  if (signedIn === null) return null;
+  if (signedIn)
+    return (
+      <Group title="Account">
+        <div className="row">
+          <div className="yt-profile">
+            {profile?.photo ? <img src={profile.photo} alt="" referrerPolicy="no-referrer" /> : <span className="yt-avatar" />}
+            <div className="row-text">
+              <span>{profile?.name || 'YouTube Music'}</span>
+              <small>{profile?.handle ? `${profile.handle} · ` : ''}Home, radio, likes and your playlists come from this account</small>
+            </div>
+          </div>
+          <div className="row-ctl">
+            <button className="btn" onClick={() => logout()}>
+              <LogOut size={16} /> Sign out
+            </button>
+          </div>
+        </div>
+      </Group>
+    );
+  return <YouTubeSignIn />;
+}
+
+function YouTubeSignIn() {
+  const login = useYtAccount((s) => s.login);
+  const [cookie, setCookie] = useState('');
+  const [authUser, setAuthUser] = useState('0');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(false);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      await login(cookie, authUser);
+      setCookie('');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Group
+      title="Account"
+      note="Sign in with your YouTube Music account to get your own Home, your playlists, liked songs and history. Likes you add here are saved to YouTube Music too."
+    >
+      {!open ? (
+        <div className="row">
+          <div className="row-text">
+            <span>YouTube Music</span>
+            <small>Not signed in</small>
+          </div>
+          <div className="row-ctl">
+            <button className="btn primary" onClick={() => setOpen(true)}>
+              Sign in
+            </button>
+          </div>
+        </div>
+      ) : (
+        <form className="signin yt-signin" onSubmit={submit}>
+          <ol className="steps">
+            <li>
+              On a computer, open a <b>private window</b>, go to <span className="mono">music.youtube.com</span> and sign in.
+            </li>
+            <li>
+              Open the developer tools (<kbd>F12</kbd>, or <kbd>⌥</kbd><kbd>⌘</kbd><kbd>I</kbd> on a Mac), choose <b>Network</b>,
+              then click anything on the page.
+            </li>
+            <li>
+              Click a request named <span className="mono">browse</span> or <span className="mono">next</span>. Under{' '}
+              <b>Request headers</b>, copy the whole value of <span className="mono">cookie</span>.
+            </li>
+            <li>Paste it below, then close the private window without signing out.</li>
+          </ol>
+          <textarea
+            className="field cookie-field"
+            value={cookie}
+            onChange={(e) => setCookie(e.target.value)}
+            placeholder="Paste the cookie value"
+            rows={4}
+            spellCheck={false}
+            autoComplete="off"
+            aria-label="YouTube Music cookie"
+          />
+          <details className="more">
+            <summary>More than one account or a brand account?</summary>
+            <label className="inline-field">
+              Account number
+              <input
+                className="field small"
+                inputMode="numeric"
+                value={authUser}
+                onChange={(e) => setAuthUser(e.target.value.replace(/\D/g, '').slice(0, 2))}
+                aria-describedby="authuser-hint"
+              />
+            </label>
+            <small id="authuser-hint" className="muted">
+              The number after <span className="mono">/u/</span> in the address when you switch accounts on YouTube. Usually 0.
+            </small>
+          </details>
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div className="form-actions">
+            <button className="btn primary" type="submit" disabled={busy || cookie.trim().length < 20}>
+              {busy ? 'Checking' : 'Sign in'}
+            </button>
+            <button className="text-btn" type="button" onClick={() => (setOpen(false), setError(''))}>
+              Cancel
+            </button>
+          </div>
+          <p className="muted small">
+            This cookie works like a key to your Google account, so only use it on a Tunevera you deployed yourself. It stays
+            in this browser where page scripts can't read it, and is passed to YouTube Music with each request. The server
+            doesn't keep it. Signing out of that private window, or changing your password, ends this sign-in.
+          </p>
+        </form>
+      )}
+    </Group>
+  );
+}
+
 // ------------------------------------------------------------------ account
 
 function AccountSection() {
   const { enabled, user, syncing, lastSync, syncError, logout, deleteAccount, syncNow } = useAccount();
   if (enabled === null) return null;
-  if (!enabled)
-    return (
-      <Group title="Account">
-        <div className="row block">
-          <div className="row-text">
-            <span>Accounts are off on this server</span>
-            <small>
-              Your library is saved in this browser. To turn accounts on, connect a free Upstash Redis database to the
-              project in Vercel (Storage, then Upstash), then redeploy.
-            </small>
-          </div>
-        </div>
-      </Group>
-    );
+  // Tunevera's own sync accounts only appear when the server has storage for them
+  if (!enabled) return null;
   if (!user) return <SignIn />;
   return (
-    <Group title="Account">
+    <Group title="Tunevera sync">
       <Row
         label={user.username}
         hint={
@@ -144,7 +266,10 @@ function SignIn() {
   };
 
   return (
-    <Group title="Account" note="Sign in to keep your liked songs, playlists and history the same on every device. Optional.">
+    <Group
+      title="Tunevera sync"
+      note="Without YouTube: a Tunevera username keeps this app's own liked songs, playlists and history the same on every device."
+    >
       <form className="signin" onSubmit={submit}>
         <Seg
           value={mode}
@@ -227,7 +352,7 @@ function Appearance() {
 // ------------------------------------------------------------------ playback
 
 function Playback() {
-  const { crossfade, crossfadeSec, set } = useSettings();
+  const { crossfade, crossfadeSec, background, set } = useSettings();
   const autoplay = usePlayer((s) => s.autoplay);
   const setAutoplay = usePlayer((s) => s.setAutoplay);
   const hint =
@@ -276,6 +401,16 @@ function Playback() {
           />
         </Row>
       )}
+      <Row
+        label="Play in the background"
+        hint={
+          isIOS
+            ? "Keeps going when you switch apps. iPhone and iPad stop YouTube's player when the screen locks; press play on the lock screen to carry on."
+            : 'Keeps the music going when you lock the screen or switch apps'
+        }
+      >
+        <Switch checked={background} onChange={(v) => set({ background: v })} label="Play in the background" />
+      </Row>
       <Row label="Keep playing similar songs" hint="When the queue runs out">
         <Switch checked={autoplay} onChange={setAutoplay} label="Keep playing similar songs" />
       </Row>

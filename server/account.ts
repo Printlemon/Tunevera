@@ -38,7 +38,7 @@ async function checkPassword(pw: string, stored: string): Promise<boolean> {
   return got.length === want.length && crypto.timingSafeEqual(got, want);
 }
 
-function readCookie(req: Request, name: string): string | undefined {
+export function readCookie(req: Request, name: string): string | undefined {
   for (const part of (req.headers.cookie || '').split(';')) {
     const [k, ...v] = part.trim().split('=');
     if (k === name) return decodeURIComponent(v.join('='));
@@ -119,7 +119,7 @@ const handle =
   };
 
 /** Mutations must be same-origin JSON requests (blocks cross-site form posts) */
-function sameOrigin(req: Request, res: Response, next: NextFunction) {
+export function sameOrigin(req: Request, res: Response, next: NextFunction) {
   if (req.method === 'GET') return next();
   if (!String(req.headers['content-type'] || '').startsWith('application/json')) return res.status(415).json({ error: 'Expected JSON' });
   const origin = req.headers.origin;

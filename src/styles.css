@@ -2756,6 +2756,97 @@ kbd {
   color: var(--negative);
 }
 
+/* YouTube Music sign-in */
+.yt-signin .steps {
+  margin: 0 0 4px;
+  padding-left: 20px;
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.yt-signin .steps li + li {
+  margin-top: 6px;
+}
+
+.yt-signin .steps b {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.yt-signin kbd {
+  min-width: 18px;
+  height: 18px;
+  margin: 0 1px;
+  font-size: 10px;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+.cookie-field {
+  height: auto;
+  min-height: 88px;
+  padding: 10px 12px;
+  resize: vertical;
+  font: 12px/1.45 var(--mono);
+  word-break: break-all;
+}
+
+.yt-signin .more summary {
+  width: fit-content;
+  color: var(--text-2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.yt-signin .more[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inline-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.inline-field .field.small {
+  width: 64px;
+  height: 32px;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.signin .form-actions .btn.primary {
+  margin-top: 0;
+}
+
+.yt-profile {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.yt-profile img,
+.yt-avatar {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--bg-4);
+}
+
 .keys {
   padding: 6px 0;
 }
@@ -3466,6 +3557,16 @@ html.lg .chip.active {
 }
 
 html.lg .search-box.focus form,
+html.lg .field.cookie-field {
+  border-radius: 16px;
+}
+
+.side-avatar {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+}
+
 html.lg .field:focus {
   background-color: var(--lg-ctl-hi);
   box-shadow: var(--lg-rim), 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
@@ -3758,6 +3859,14 @@ html.lg .q-item.lifted {
     padding-bottom: calc(var(--tab-h) + var(--safe-b) + 40px);
   }
 
+  html.lg .main {
+    /* nothing playing: page content still fades out before the floating tab bar */
+    --fade-to: calc(10px + var(--safe-b));
+    --fade-from: calc(74px + var(--safe-b) + 28px);
+    -webkit-mask-image: linear-gradient(to top, transparent var(--fade-to), #000 var(--fade-from));
+    mask-image: linear-gradient(to top, transparent var(--fade-to), #000 var(--fade-from));
+  }
+
   html.lg .has-player .main {
     padding-bottom: calc(var(--tab-h) + var(--mini-h) + var(--safe-b) + 56px);
     --fade-to: calc(84px + var(--safe-b));
@@ -3893,4 +4002,13 @@ html.lg .q-item.lifted {
     animation: none;
     transform: scaleY(0.6);
   }
+}
+
+.page-note {
+  margin: -12px 0 20px;
+  font-size: 13px;
+}
+
+.yt-tiles {
+  margin-bottom: 20px;
 }

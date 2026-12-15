@@ -5,9 +5,14 @@ export type Theme = 'system' | 'dark' | 'light';
 export type Crossfade = 'off' | 'classic' | 'dj';
 export type LyricsProvider = 'auto' | 'lrclib' | 'kugou' | 'netease' | 'youtube' | 'lyricsovh';
 
+/** Apple devices (iPhone, iPad, Mac) get liquid glass by default, everything else doesn't */
+export const isApple = typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
+
 export interface Settings {
   theme: Theme;
   glass: boolean;
+  /** true once the glass switch was used; until then glass follows the device */
+  glassChosen: boolean;
   artworkColor: boolean;
   crossfade: Crossfade;
   crossfadeSec: number;
@@ -24,7 +29,8 @@ export const useSettings = create<SettingsState>()(
   persist(
     (set) => ({
       theme: 'system',
-      glass: true,
+      glass: isApple,
+      glassChosen: false,
       artworkColor: true,
       crossfade: 'off',
       crossfadeSec: 6,
@@ -32,7 +38,12 @@ export const useSettings = create<SettingsState>()(
       background: true,
       set: (patch) => set(patch),
     }),
-    { name: 'tunevera-settings', version: 1 },
+    {
+      name: 'tunevera-settings',
+      version: 2,
+      // v1 had glass on for everyone; start again from the device default
+      migrate: (old) => ({ ...(old as Settings), glass: isApple, glassChosen: false }),
+    },
   ),
 );
 

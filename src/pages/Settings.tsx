@@ -5,7 +5,7 @@ import { useAccount } from '../store/account';
 import { askConfirm, askText } from '../store/dialog';
 import { useLibrary } from '../store/library';
 import { usePlayer } from '../store/player';
-import { crossfadeSupported, isIOS, LYRICS_PROVIDERS, useSettings, type Crossfade, type Theme } from '../store/settings';
+import { crossfadeSupported, LYRICS_PROVIDERS, useSettings, type Crossfade, type Theme } from '../store/settings';
 import { toast } from '../store/toast';
 
 export default function Settings() {
@@ -215,7 +215,7 @@ function Appearance() {
         />
       </Row>
       <Row label="Liquid glass" hint="See-through menus, player and buttons that pick up the colours of the artwork">
-        <Switch checked={glass} onChange={(v) => set({ glass: v })} label="Liquid glass" />
+        <Switch checked={glass} onChange={(v) => set({ glass: v, glassChosen: true })} label="Liquid glass" />
       </Row>
       <Row label="Colour from artwork" hint="Tint highlights with the colour of the song that's playing">
         <Switch checked={artworkColor} onChange={(v) => set({ artworkColor: v })} label="Colour from artwork" />
@@ -227,7 +227,7 @@ function Appearance() {
 // ------------------------------------------------------------------ playback
 
 function Playback() {
-  const { crossfade, crossfadeSec, background, set } = useSettings();
+  const { crossfade, crossfadeSec, set } = useSettings();
   const autoplay = usePlayer((s) => s.autoplay);
   const setAutoplay = usePlayer((s) => s.setAutoplay);
   const hint =
@@ -276,16 +276,6 @@ function Playback() {
           />
         </Row>
       )}
-      <Row
-        label="Play in the background"
-        hint={
-          isIOS
-            ? "Keeps going when you switch apps. iPhone and iPad stop YouTube's player when the screen locks; press play on the lock screen to carry on."
-            : 'Keeps the music going when you lock the screen or switch apps'
-        }
-      >
-        <Switch checked={background} onChange={(v) => set({ background: v })} label="Play in the background" />
-      </Row>
       <Row label="Keep playing similar songs" hint="When the queue runs out">
         <Switch checked={autoplay} onChange={setAutoplay} label="Keep playing similar songs" />
       </Row>

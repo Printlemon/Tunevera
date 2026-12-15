@@ -18,7 +18,8 @@
         var r = document.documentElement;
         r.dataset.theme = t;
         r.style.colorScheme = t;
-        if (s.glass !== false) r.classList.add('lg');
+        var apple = /iPhone|iPad|iPod|Macintosh|Mac OS X/.test(navigator.userAgent);
+        if (s.glassChosen ? s.glass : apple) r.classList.add('lg');
         document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#0f0f10' : '#fafafa');
       })();
     </script>

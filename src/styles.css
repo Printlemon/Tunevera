@@ -1863,6 +1863,25 @@ kbd {
   opacity: 0.3;
 }
 
+/* a white or very bright sleeve must not wash out the white text in the dark theme,
+   nor a black one the dark text in the light theme */
+[data-theme='dark'] .np-bg {
+  filter: blur(64px) saturate(1.4) brightness(0.5);
+}
+
+[data-theme='light'] .np-bg {
+  filter: blur(64px) saturate(1.3) brightness(1.25);
+}
+
+/* On touch screens the artist names inside a song row or the mini player are part of
+   the row: a tap anywhere plays the song or opens the player (the ••• menu has
+   "Go to artist"). */
+@media (hover: none) {
+  :is(.track-row, .pb-meta, .q-item) a.link {
+    pointer-events: none;
+  }
+}
+
 .np-top {
   position: relative;
   display: flex;

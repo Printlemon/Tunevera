@@ -14,8 +14,6 @@ import {
   Repeat,
   Repeat1,
   Shuffle,
-  SkipBack,
-  SkipForward,
   Tv,
   Volume1,
   Volume2,
@@ -23,6 +21,7 @@ import {
   Waypoints,
   X,
 } from 'lucide-react';
+import { NextIcon, PrevIcon } from './icons';
 import { useClock, usePlayer } from '../store/player';
 import { useLibrary } from '../store/library';
 import { LYRICS_PROVIDERS, useSettings, type LyricsProvider } from '../store/settings';
@@ -103,11 +102,11 @@ function Controls({ big }: { big?: boolean }) {
         <Shuffle size={small} />
       </button>
       <button className="icon-btn" onClick={prev} aria-label="Previous">
-        <SkipBack size={sz} fill="currentColor" strokeWidth={0} />
+        <PrevIcon size={sz} />
       </button>
       <PlayButton size={big ? 30 : 18} big={big} />
       <button className="icon-btn" onClick={() => next()} aria-label="Next">
-        <SkipForward size={sz} fill="currentColor" strokeWidth={0} />
+        <NextIcon size={sz} />
       </button>
       <button
         className={`icon-btn ${repeat !== 'off' ? 'on' : ''}`}
@@ -206,7 +205,7 @@ export function PlayerBar() {
           <PlayButton size={18} />
         </span>
         <button className="icon-btn mobile-only" onClick={() => next()} aria-label="Next">
-          <SkipForward size={20} fill="currentColor" strokeWidth={0} />
+          <NextIcon size={20} />
         </button>
       </div>
       <SeekBar compact />

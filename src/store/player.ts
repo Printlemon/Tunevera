@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { api } from '../api';
-import { isPlayable, type Item } from '../types';
+import { isDevice, isPlayable, type Item } from '../types';
 import { toast } from './toast';
 
 export type Repeat = 'off' | 'all' | 'one';
@@ -54,12 +54,12 @@ const lazyStorage: StateStorage = {
 };
 if (typeof window !== 'undefined') addEventListener('pagehide', flush);
 
-/** Implemented by the playback engine (YouTube iframe) */
+/** Implemented by the playback engines: the YouTube iframe, and the phone's own files */
 export interface Engine {
   seek(t: number): void;
 }
-let engine: Engine | null = null;
-export const registerEngine = (e: Engine | null) => (engine = e);
+const engines: { yt: Engine | null; device: Engine | null } = { yt: null, device: null };
+export const registerEngine = (e: Engine | null, kind: 'yt' | 'device' = 'yt') => (engines[kind] = e);
 
 interface PlayerState {
   queue: Item[];
@@ -143,7 +143,7 @@ export const usePlayer = create<PlayerState>()(
 
       playTrack: (t, opts = {}) => {
         set({ queue: [t], index: 0, playing: true, radio: null, nonce: get().nonce + 1 });
-        if (opts.radio !== false) {
+        if (opts.radio !== false && !isDevice(t)) {
           api
             .next({ videoId: t.id })
             .then((r) => {
@@ -269,7 +269,7 @@ export const usePlayer = create<PlayerState>()(
       setPlaying: (p) => set({ playing: p }),
       seek: (t) => {
         useClock.setState({ time: t });
-        engine?.seek(t);
+        engines[isDevice(get().current()) ? 'device' : 'yt']?.seek(t);
       },
       setVolume: (v) => set({ volume: Math.max(0, Math.min(100, v)), muted: false }),
       toggleMute: () => set({ muted: !get().muted }),
@@ -320,6 +320,7 @@ export const usePlayer = create<PlayerState>()(
       _ensureMore: async () => {
         const { queue, index, radio, autoplay } = get();
         if (loadingMore || queue.length - index > 3 || !autoplay) return;
+        if (!radio && isDevice(queue[queue.length - 1])) return;
         loadingMore = true;
         try {
           let r;
@@ -328,7 +329,8 @@ export const usePlayer = create<PlayerState>()(
             r = await api.next({ playlistId: radio.playlistId });
           } else {
             const last = queue[queue.length - 1];
-            if (!last) return;
+            // phone files have no YouTube radio to continue from
+            if (!last || isDevice(last)) return;
             r = await api.next({ videoId: last.id });
           }
           set((s) => ({

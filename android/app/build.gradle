@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The signing key stays out of the repository. Put its details in android/keystore.properties
+// (storeFile, storePassword, keyAlias, keyPassword) to sign release builds with it.
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+
+android {
+    namespace 'app.tunevera'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'app.tunevera'
+        minSdk 26
+        // 34 keeps the classic system bars; newer targets force edge-to-edge drawing
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'SITE_URL', '"https://tunevera.vercel.app"'
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            if (keystoreProps['storeFile']) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (keystoreProps['storeFile']) signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        // installed directly, not through Google Play, so the Play target-SDK rule doesn't apply
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.16.0'
+    implementation 'androidx.media:media:1.7.0'
+    implementation 'androidx.webkit:webkit:1.14.0'
+}

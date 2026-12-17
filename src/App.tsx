@@ -9,6 +9,7 @@ import {
   Library as LibIcon,
   Search as SearchIcon,
   Settings as SettingsIcon,
+  Smartphone,
   UserRound,
 } from 'lucide-react';
 import Home from './pages/Home';
@@ -18,7 +19,10 @@ import Collection from './pages/Collection';
 import Artist from './pages/Artist';
 import Library, { HistoryPage, Liked, LocalPlaylistPage } from './pages/Library';
 import Settings from './pages/Settings';
+import Device from './pages/Device';
 import { YouTubeEngine } from './components/YouTubeEngine';
+import { DeviceEngine } from './components/DeviceEngine';
+import { inApp } from './native';
 import { NowPlaying, PlayerBar } from './components/Player';
 import { AddToPlaylistDialog, ContextMenu, Dialogs, Toasts } from './components/Overlays';
 import { Img } from './components/common';
@@ -60,6 +64,11 @@ function Sidebar() {
         <NavLink to="/library/liked">
           <Heart size={18} /> <span>Liked songs</span>
         </NavLink>
+        {inApp && (
+          <NavLink to="/device">
+            <Smartphone size={18} /> <span>On this device</span>
+          </NavLink>
+        )}
       </nav>
       <div className="side-label">Playlists</div>
       <div className="side-playlists">
@@ -266,6 +275,7 @@ function Shell() {
           <Route path="/library/history" element={<HistoryPage />} />
           <Route path="/library/playlist/:id" element={<LocalPlaylistPage />} />
           <Route path="/settings" element={<Settings />} />
+          <Route path="/device" element={<Device />} />
           <Route path="*" element={<div className="page muted">This page doesn't exist</div>} />
         </Routes>
       </main>
@@ -273,6 +283,7 @@ function Shell() {
       <TabBar />
       <NowPlaying />
       <YouTubeEngine />
+      {inApp && <DeviceEngine />}
       <ContextMenu />
       <AddToPlaylistDialog />
       <Dialogs />

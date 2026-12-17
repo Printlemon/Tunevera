@@ -1641,6 +1641,81 @@ kbd {
   color: var(--text);
 }
 
+/* ---------------------------------------------------------------- on this device (Android app) */
+
+.page-head .page-sub {
+  margin: -14px 0 20px;
+  font-size: 14px;
+  color: var(--text-3);
+}
+
+.device-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.device-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 200px;
+  max-width: 320px;
+  height: 40px;
+  margin-left: auto;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg-3);
+  color: var(--text-3);
+}
+
+.device-filter input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  background: none;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.device-filter input::placeholder {
+  color: var(--text-3);
+}
+
+.device-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.device-empty p {
+  max-width: 300px;
+  color: var(--text-2);
+}
+
+.more-btn {
+  display: flex;
+  margin: 16px auto 0;
+}
+
+@media (max-width: 640px) {
+  .device-filter {
+    max-width: none;
+    margin-left: 0;
+    flex-basis: 100%;
+    order: -1;
+  }
+}
+
 /* ---------------------------------------------------------------- loading / errors */
 
 .loading {

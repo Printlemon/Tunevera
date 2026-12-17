@@ -76,6 +76,25 @@ Passwords are hashed with scrypt. Sessions use an HttpOnly cookie, sign-up and s
 
 > **Note on cloud hosting:** YouTube restricts traffic from many datacenter IP ranges. From those networks YouTube Music may return a reduced catalogue (for example, no "Songs" results), and the embedded player may show *"Video unavailable"*. On a normal home or mobile connection everything works. If your host is affected, run the server on a home machine or a residential network.
 
+## Android app
+
+`android/` holds a small Android app (Java, no extra frameworks) that opens the Tunevera website and adds what a website can't do:
+
+- **Background play.** Music keeps going with the screen off or in another app. A media notification and the lock screen show the song with previous, play/pause, next and a seek bar; headphone buttons work, unplugging headphones pauses, and calls pause and resume it.
+- **Music on the phone.** *Library → On this device* lists the songs stored on the phone and plays them in the same queue and player. Tunevera also shows up under "Open with" for audio files.
+
+The app loads the deployed site (`SITE_URL` in `android/app/build.gradle`), so website updates reach it without a new APK. It isn't meant for Google Play: YouTube's rules for its embedded player don't allow background play, and this can stop working if YouTube changes the player.
+
+To build it you need JDK 17+ and the Android SDK (platform 36):
+
+```bash
+cd android
+echo "sdk.dir=/path/to/Android/sdk" > local.properties
+./gradlew assembleRelease     # app/build/outputs/apk/release/
+```
+
+Release builds are signed with the key named in `android/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`), which is kept out of git. Android only installs an update over an existing install when it's signed with the same key, so keep that file and the keystore safe.
+
 ## Project structure
 
 ```
@@ -90,10 +109,12 @@ server/
   account.ts    Sign-up, sign-in, sessions and library sync (/api/account/*)
   store.ts      Storage for accounts: Upstash Redis or a local JSON file
 src/
-  components/   YouTubeEngine (two-deck playback + crossfade), Player (bar + Now Playing), cards, rows, menus
-  pages/        Home, Search, Explore/Moods, Album/Playlist, Artist, Library, Settings
+  components/   YouTubeEngine (two-deck playback + crossfade), DeviceEngine (phone files), Player (bar + Now Playing), cards, rows, menus
+  pages/        Home, Search, Explore/Moods, Album/Playlist, Artist, Library, Settings, Device
   store/        zustand stores: player (queue logic), library, settings, account (sync), ui, dialogs, toasts
   glass.ts      Liquid glass: the sliding selection pill, press lens and refraction
+  native.ts     Bridge to the Android app (notification state, phone files)
+android/        The Android app: WebView, playback service, phone files
 ```
 
 ## Credits

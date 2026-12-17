@@ -28,7 +28,7 @@ import { LYRICS_PROVIDERS, useSettings, type LyricsProvider } from '../store/set
 import { useUi } from '../store/ui';
 import { api, useApi } from '../api';
 import { useMediaQuery } from '../hooks';
-import { display, fmtTime, hiRes, parseDuration, type Item } from '../types';
+import { display, fmtTime, hiRes, isDevice, parseDuration, type Item } from '../types';
 import { Equalizer, Img, ItemArtists, Shelf } from './common';
 
 // ------------------------------------------------------------------ shared bits
@@ -148,6 +148,7 @@ function Volume() {
 function LikeButton({ item, size = 18 }: { item: Item; size?: number }) {
   const liked = useLibrary((s) => s.liked.some((x) => x.id === item.id));
   const toggle = useLibrary((s) => s.toggleLike);
+  if (isDevice(item)) return null;
   return (
     <button
       className={`icon-btn like-btn ${liked ? 'on' : ''}`}
@@ -324,14 +325,16 @@ function NowPlayingView({ cur }: { cur: Item }) {
           <ChevronDown size={22} />
         </button>
         <div className="np-top-actions">
-          <button
-            className={`icon-btn ${videoMode ? 'on' : ''}`}
-            onClick={() => setVideoMode(!videoMode)}
-            aria-label="Show video"
-            aria-pressed={videoMode}
-          >
-            <Tv size={18} />
-          </button>
+          {!isDevice(cur) && (
+            <button
+              className={`icon-btn ${videoMode ? 'on' : ''}`}
+              onClick={() => setVideoMode(!videoMode)}
+              aria-label="Show video"
+              aria-pressed={videoMode}
+            >
+              <Tv size={18} />
+            </button>
+          )}
           <div className="rel">
             <button
               className={`icon-btn ${sleepAt ? 'on' : ''}`}
@@ -352,7 +355,7 @@ function NowPlayingView({ cur }: { cur: Item }) {
       <div className="np-body">
         <div className="np-main">
           <div className="np-art-box" {...drag.handlers}>
-            {videoMode ? <VideoSlot /> : <Img src={art} className="np-art" />}
+            {videoMode && !isDevice(cur) ? <VideoSlot /> : <Img src={art} className="np-art" />}
           </div>
           <div className="np-meta">
             <div className="np-titles">
@@ -415,6 +418,7 @@ function TabSwitch({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
 function TabContent({ tab, cur }: { tab: Tab; cur: Item }) {
   if (tab === 'queue') return <QueueView />;
   if (tab === 'lyrics') return <LyricsView item={cur} />;
+  if (isDevice(cur)) return <div className="empty-state">Related songs come from YouTube Music, so files on your phone don't have any</div>;
   return <RelatedView id={cur.id} />;
 }
 

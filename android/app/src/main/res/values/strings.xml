@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Tunevera</string>
+    <string name="channel_playback">Playback</string>
+    <string name="play">Play</string>
+    <string name="pause">Pause</string>
+    <string name="next">Next</string>
+    <string name="previous">Previous</string>
+    <string name="offline_title">Can\'t reach Tunevera</string>
+    <string name="offline_body">Check your internet connection and try again. Music on your phone needs the app to load once.</string>
+    <string name="retry">Try again</string>
+</resources>

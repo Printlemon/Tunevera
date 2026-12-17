@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import type { Item } from '../types';
+import { isDevice, type Item } from '../types';
 
 export interface LocalPlaylist {
   id: string;
@@ -94,7 +94,10 @@ export const useLibrary = create<LibraryState>()(
           liked: s.liked.some((x) => x.id === t.id) ? s.liked.filter((x) => x.id !== t.id) : [slim(t), ...s.liked],
         })),
       isLiked: (id) => get().liked.some((x) => x.id === id),
-      addHistory: (t) => set((s) => ({ history: [slim(t), ...s.history.filter((x) => x.id !== t.id)].slice(0, 300) })),
+      // phone files stay out: history syncs to the account, and they can't play anywhere else
+      addHistory: (t) => {
+        if (!isDevice(t)) set((s) => ({ history: [slim(t), ...s.history.filter((x) => x.id !== t.id)].slice(0, 300) }));
+      },
       clearHistory: () => set({ history: [] }),
       createPlaylist: (name, tracks = []) => {
         const id = 'lp_' + Math.random().toString(36).slice(2, 10);

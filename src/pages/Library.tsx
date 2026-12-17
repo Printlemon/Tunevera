@@ -1,16 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Heart, History, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Heart, History, Pencil, Plus, Smartphone, Trash2 } from 'lucide-react';
 import { Card, Img, TrackRow } from '../components/common';
 import { CollectionHeader, TrackActions } from './Collection';
 import { useLibrary } from '../store/library';
 import { askConfirm, askText } from '../store/dialog';
 import { fmtTime, parseDuration } from '../types';
+import { inApp, useDevice } from '../native';
 
 type Tab = 'playlists' | 'albums' | 'artists';
 
 export default function Library() {
   const { liked, history, playlists, saved, createPlaylist } = useLibrary();
+  const device = useDevice((s) => (s.status === 'ready' ? s.tracks.length : null));
   const [tab, setTab] = useState<Tab>('playlists');
   const nav = useNavigate();
 
@@ -39,6 +41,17 @@ export default function Library() {
             <small className="num">{history.length}</small>
           </span>
         </Link>
+        {inApp && (
+          <Link to="/device" className="lib-tile">
+            <span className="lib-icon">
+              <Smartphone size={18} />
+            </span>
+            <span>
+              <strong>On this device</strong>
+              <small className="num">{device ?? 'Music files'}</small>
+            </span>
+          </Link>
+        )}
       </div>
 
       <div className="chips">

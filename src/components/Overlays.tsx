@@ -19,7 +19,7 @@ import { useUi } from '../store/ui';
 import { usePlayer } from '../store/player';
 import { useLibrary } from '../store/library';
 import { useToasts, toast } from '../store/toast';
-import { isPlayable, type Item } from '../types';
+import { isDevice, isPlayable, type Item } from '../types';
 import { Img, playCollection } from './common';
 
 export function ContextMenu() {
@@ -57,6 +57,8 @@ export function ContextMenu() {
     close();
   };
   const artist = item.artists.find((a) => a.id);
+  // a file on the phone has no YouTube radio or link, and can't sync to the library
+  const yt = !isDevice(item);
 
   const share = () => {
     const url = playable
@@ -87,22 +89,28 @@ export function ContextMenu() {
         </div>
         {playable && (
           <>
-            <button onClick={act(() => p.playRadio({ videoId: item.id }))}>
-              <Radio size={16} /> Start radio
-            </button>
+            {yt && (
+              <button onClick={act(() => p.playRadio({ videoId: item.id }))}>
+                <Radio size={16} /> Start radio
+              </button>
+            )}
             <button onClick={act(() => p.playNext(item))}>
               <ListStart size={16} /> Play next
             </button>
             <button onClick={act(() => p.addToQueue(item))}>
               <ListEnd size={16} /> Add to queue
             </button>
-            <button onClick={act(() => lib.toggleLike(item))}>
-              <Heart size={16} fill={lib.isLiked(item.id) ? 'currentColor' : 'none'} />
-              {lib.isLiked(item.id) ? 'Remove from liked songs' : 'Like'}
-            </button>
-            <button onClick={() => setAdd([item])}>
-              <ListPlus size={16} /> Add to playlist
-            </button>
+            {yt && (
+              <>
+                <button onClick={act(() => lib.toggleLike(item))}>
+                  <Heart size={16} fill={lib.isLiked(item.id) ? 'currentColor' : 'none'} />
+                  {lib.isLiked(item.id) ? 'Remove from liked songs' : 'Like'}
+                </button>
+                <button onClick={() => setAdd([item])}>
+                  <ListPlus size={16} /> Add to playlist
+                </button>
+              </>
+            )}
           </>
         )}
         {collection && (
@@ -138,9 +146,11 @@ export function ContextMenu() {
             <Trash2 size={16} /> Remove from playlist
           </button>
         )}
-        <button onClick={act(share)}>
-          <Link2 size={16} /> Copy link
-        </button>
+        {yt && (
+          <button onClick={act(share)}>
+            <Link2 size={16} /> Copy link
+          </button>
+        )}
       </div>
     </div>
   );

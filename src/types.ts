@@ -17,7 +17,12 @@ export interface Item {
   duration?: string;
   thumbnail: string;
   explicit?: boolean;
+  /** A file on this phone (Android app only): where its audio is served */
+  src?: string;
 }
+
+/** Songs stored on the phone, played by the Android app rather than YouTube */
+export const isDevice = (i?: Pick<Item, 'src'>) => !!i?.src;
 
 export interface Section {
   title: string;

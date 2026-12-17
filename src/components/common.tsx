@@ -7,7 +7,7 @@ import { toast } from '../store/toast';
 import { useLibrary } from '../store/library';
 import { useClock, usePlayer } from '../store/player';
 import { useUi } from '../store/ui';
-import { display, hiRes, isLetterboxed, isPlayable, type Item, type Ref, type Section } from '../types';
+import { display, hiRes, isDevice, isLetterboxed, isPlayable, type Item, type Ref, type Section } from '../types';
 
 export function Img({ src, alt = '', round, className = '' }: { src?: string; alt?: string; round?: boolean; className?: string }) {
   const [err, setErr] = useState(false);
@@ -155,7 +155,7 @@ export const TrackRow = memo(function TrackRow({
           )}
         </div>
       )}
-      {playable && (
+      {playable && !isDevice(item) && (
         <button
           className={`icon-btn like-btn ${liked ? 'on' : ''}`}
           onClick={(e) => {

@@ -4,7 +4,7 @@ import { useLibrary } from '../store/library';
 import { crossfadeSupported, useSettings } from '../store/settings';
 import { useUi } from '../store/ui';
 import { toast } from '../store/toast';
-import { display, hiRes } from '../types';
+import { display, hiRes, isDevice } from '../types';
 
 /*
  * Playback engine: the official YouTube IFrame Player, kept out of sight and driven by our
@@ -201,7 +201,8 @@ export function YouTubeEngine() {
     }
     const ni = st.nextIndex();
     const next = st.queue[ni];
-    if (!next) {
+    // phone files play on their own engine, so there's nothing to fade into here
+    if (!next || isDevice(next) || isDevice(st.queue[st.index])) {
       if (m) finishFade();
       return;
     }
@@ -276,7 +277,7 @@ export function YouTubeEngine() {
       const st = usePlayer.getState();
       setGain(n, 1);
       const cur = st.queue[st.index];
-      if (cur) {
+      if (cur && !isDevice(cur)) {
         // restore the last session without starting it (browsers block autoplay anyway)
         d.player.cueVideoById({ videoId: cur.id, startSeconds: readResume(cur.id) });
         loaded.current = { id: cur.id, nonce: st.nonce };
@@ -301,6 +302,7 @@ export function YouTubeEngine() {
         return;
       }
       const st = usePlayer.getState();
+      if (isDevice(st.queue[st.index])) return; // a phone file is playing; this deck is idle
       switch (state) {
         case S.PLAYING:
           errorStreak.current = 0;
@@ -341,6 +343,7 @@ export function YouTubeEngine() {
       }
       const st = usePlayer.getState();
       const t = st.queue[st.index];
+      if (isDevice(t)) return;
       errorStreak.current++;
       if (errorStreak.current > 5) {
         usePlayer.setState({ playing: false });
@@ -373,7 +376,7 @@ export function YouTubeEngine() {
       // back in view: if the browser stopped the music while away, pick it up again
       const d = A();
       const st = usePlayer.getState();
-      if (d.ready && st.playing && useSettings.getState().background && d.player.getPlayerState?.() === S.PAUSED) d.player.playVideo();
+      if (d.ready && st.playing && !isDevice(st.queue[st.index]) && useSettings.getState().background && d.player.getPlayerState?.() === S.PAUSED) d.player.playVideo();
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => {
@@ -397,12 +400,13 @@ export function YouTubeEngine() {
   // ---- track changes ----
   useEffect(() => {
     const d = A();
-    if (!current) {
+    if (current) useLibrary.getState().addHistory(current);
+    if (!current || isDevice(current)) {
       if (mix.current) finishFade();
       if (d.ready) d.player.stopVideo();
+      loaded.current = {};
       return;
     }
-    useLibrary.getState().addHistory(current);
     if (!d.ready) return;
     if (loaded.current.id === current.id && loaded.current.nonce === nonce) return;
     const m = mix.current;
@@ -424,7 +428,7 @@ export function YouTubeEngine() {
   // ---- play / pause ----
   useEffect(() => {
     const d = A();
-    if (!d.ready || !current) return;
+    if (!d.ready || !current || isDevice(current)) return;
     if (!playing && mix.current) finishFade();
     const st = d.player.getPlayerState?.();
     if (playing && st !== S.PLAYING && st !== S.BUFFERING) d.player.playVideo();
